@@ -1,0 +1,225 @@
+import 'reflect-metadata'
+import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
+import type {Request,Response as HttpResponse,NextFunction} from 'express'
+import {identity,identityConfig} from './identity'
+import {limits} from './limits'
+import {ownRequest,ownData,reviewRequest,reviewPrivacy} from './privacy'
+import {captureInput,issueCapture} from './capture'
+import {speechInput,transcribe,voiceKey} from './speech'
+import {manage,settings} from './management'
+import {assess} from './intelligence'
+import {startWorker} from './jobs'
+import {validSignature,waConfig,whatsapp} from './channel'
+import {NestFactory} from '@nestjs/core'
+import {Module,Controller,Post,Body,HttpCode,BadRequestException,ConflictException,NotFoundException,Header} from '@nestjs/common'
+import {mkdirSync} from 'node:fs'
+import {policies,notices,policyInput,notification} from './operations'
+import {change,feedback,timeline,staff,Denied,Stale} from './work'
+import {z} from 'zod'
+import {credentials,localAccounts,sessions} from './auth'
+import {ForbiddenException,UnauthorizedException,Headers,Res} from '@nestjs/common'
+import {hash,command,Conflict,openStore} from './store'
+import {InvalidInput} from '../../packages/modules/intake'
+
+async function main(){
+  mkdirSync('.local',{recursive:true})
+  const hosted=process.env.JANASETU_MODE==='hosted'
+  if(hosted&&(!process.env.DATABASE_URL||!process.env.REDIS_URL||!process.env.CITY_ID))throw Error('Hosted mode requires PostgreSQL, a city and Redis')
+  const store=await openStore('.local/postgres',process.env.DATABASE_URL)
+  const sso=hosted?await identity(store.db,identityConfig.parse(process.env)):null
+  const auth=sso?null:sessions(localAccounts('.local/staff.json'))
+  const rate=await limits(process.env.REDIS_URL)
+  const config=process.env.WA_SECRET?waConfig.parse(process.env):null
+  const channel=config?whatsapp(store,config):null
+  startWorker(store.db,async job=>{
+    if(job.kind==='assess')return assess(store.db,job)
+    if(channel)return channel.handle(job)
+    if(job.kind!=='notify')throw Error('Channel offline')
+  })
+  type Response={setHeader:(name:string,value:string)=>void}
+  function cookie(raw=''){return raw.match(/(?:^|; *)js_staff=([\w-]{32})(?:;|$)/)?.[1]??''}
+  const resolve=(raw:string)=>sso?sso.resolve(cookie(raw)):auth?.resolve(cookie(raw))
+  async function current(raw:string){
+    const role=await resolve(raw)
+    if(!role)throw new UnauthorizedException()
+    return role
+  }
+  const work=store.work
+  await work.sweep()
+  setInterval(()=>work.sweep().catch(()=>console.error('SLA sweep failed')),60000).unref()
+  async function validated<T,R>(schema:z.ZodType<T>,body:unknown,run:(value:T)=>Promise<R>){
+    const parsed=schema.safeParse(body)
+    if(!parsed.success)throw new BadRequestException()
+    try{return await run(parsed.data)}
+    catch(e){
+      if(e instanceof InvalidInput)throw new BadRequestException()
+      if(e instanceof Denied)throw new ForbiddenException()
+      if(e instanceof Stale)throw new ConflictException()
+      throw e
+    }
+  }
+  @Controller('v1')
+  class IntakeController {
+    @Post('capabilities') @HttpCode(200)
+    capabilities(){return {speech:!!voiceKey(),spatial:!!process.env.DATABASE_URL,hosted}}
+    @Get('health')
+    async health(){await store.db.query('SELECT 1');return {status:'ok'}}
+    @Get('auth/start')
+    async begin(@Res() res:HttpResponse){
+      if(!sso)throw new NotFoundException()
+      const flow=await sso.begin()
+      res.cookie('js_flow',flow.state,{path:'/v1/auth',secure:true,httpOnly:true,sameSite:'lax',maxAge:300000})
+      res.redirect(flow.url)
+    }
+    @Get('auth/callback')
+    async callback(@Req() req:Request,@Res() res:HttpResponse){
+      if(!sso)throw new NotFoundException()
+      const state=req.headers.cookie?.match(/(?:^|; *)js_flow=([\w-]+)/)?.[1]??''
+      const token=await sso.finish(req.originalUrl.split('?')[1]??'',state)
+      res.clearCookie('js_flow',{path:'/v1/auth'})
+      res.cookie('js_staff',token,{path:'/v1',httpOnly:true,sameSite:'strict',secure:true,maxAge:28800000})
+      res.redirect('/desk')
+    }
+    @Get('webhooks/whatsapp')
+    challenge(@Req() req:Request){
+      if(!config||req.query['hub.mode']!=='subscribe'||req.query['hub.verify_token']!==config.WA_VERIFY)throw new ForbiddenException()
+      return String(req.query['hub.challenge']??'')
+    }
+    @Post('webhooks/whatsapp') @HttpCode(200)
+    async receive(@Req() req:RawBodyRequest<Request>,@Body() body:unknown){
+      if(!channel||!config||!req.rawBody||!validSignature(req.rawBody,String(req.headers['x-hub-signature-256']??''),config.WA_SECRET))throw new ForbiddenException()
+      await channel.accept(body)
+      return {received:true}
+    }
+    @Post('staff/jobs') @HttpCode(200)
+    async jobs(@Headers('cookie') raw:string,@Body() body:unknown){
+      if(await current(raw)!=='Supervisor')throw new ForbiddenException()
+      const op=z.object({retry:z.uuid().optional()}).strict().safeParse(body)
+      if(!op.success)throw new BadRequestException()
+      if(op.data.retry)await store.db.query("UPDATE jobs SET status='queued',attempt=0,available_at=now() WHERE id=$1 AND status='dead'",[op.data.retry])
+      return (await store.db.query("SELECT id,kind,status,attempt,created_at FROM jobs WHERE status<>'done' ORDER BY created_at LIMIT 100")).rows
+    }
+    @Post('auth/login') @HttpCode(200) @Header('Cache-Control','no-store')
+    login(@Body() body:unknown,@Headers('cookie') raw:string,@Res({passthrough:true}) res:Response){
+      if(!auth)throw new ForbiddenException()
+      const parsed=credentials.safeParse(body)
+      if(!parsed.success)throw new UnauthorizedException()
+      const {role,passcode}=parsed.data
+      const token=auth.login(role,passcode)
+      if(!token)throw new UnauthorizedException()
+      auth.logout(cookie(raw))
+      res.setHeader('Set-Cookie','js_staff='+token+'; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=28800')
+      return {role}
+    }
+    @Post('auth/me') @HttpCode(200) @Header('Cache-Control','no-store')
+    async me(@Headers('cookie') raw:string){return {role:(await resolve(raw))??null,sso:!!sso}}
+    @Post('auth/logout') @HttpCode(200)
+    async logout(@Headers('cookie') raw:string,@Res({passthrough:true}) res:Response){
+      if(sso)await sso.logout(cookie(raw));else auth?.logout(cookie(raw))
+      res.setHeader('Set-Cookie','js_staff=; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=0')
+      return {ok:true}
+    }
+    @Post('citizen/transcribe') @HttpCode(200)
+    speech(@Body() body:unknown){
+      return validated(speechInput,body,data=>transcribe(store.db,data,voiceKey()))
+    }
+    @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
+    async overview(){
+      return (await store.db.query(`SELECT department,ward,count(*)::int total,sum(reporters)::int reports,
+        count(*) FILTER(WHERE state='Resolved')::int resolved,
+        count(*) FILTER(WHERE state<>'Resolved' AND due_at<now())::int overdue,
+        count(previous_code)::int repeat FROM cases GROUP BY department,ward ORDER BY department,ward`)).rows
+    }
+    @Post('staff/audit') @HttpCode(200) @Header('Cache-Control','no-store')
+    async audit(@Headers('cookie') raw:string){
+      if(await current(raw)!=='Supervisor')throw new ForbiddenException()
+      return (await store.db.query('SELECT code,actor,at FROM audit_reads ORDER BY id DESC LIMIT 100')).rows
+    }
+    @Post('staff/capture') @HttpCode(200)
+    async capture(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated(captureInput,body,c=>issueCapture(store.db,actor,c,!!process.env.DATABASE_URL))
+    }
+    @Post('staff/media') @HttpCode(200) @Header('Cache-Control','no-store')
+    async media(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated(z.object({id:z.uuid(),code:z.string().max(24)}).strict(),body,c=>work.media(actor,c.code,c.id))
+    }
+    @Post('citizen/privacy') @HttpCode(200)
+    privacy(@Body() body:unknown){return validated<z.infer<typeof ownRequest>,unknown>(ownRequest,body,c=>ownData(store.db,c))}
+    @Post('staff/privacy') @HttpCode(200)
+    async review(@Body() body:unknown,@Headers('cookie') raw:string){
+      if(await current(raw)!=='Supervisor')throw new ForbiddenException()
+      return validated(reviewRequest,body,c=>reviewPrivacy(store.db,c))
+    }
+    @Post('staff/settings') @HttpCode(200)
+    async settings(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated(settings,body,c=>manage(store.db,actor,c))
+    }
+    @Post('staff/policies') @HttpCode(200) @Header('Cache-Control','no-store')
+    async policies(@Body() body:unknown,@Headers('cookie') raw:string){
+      const role=await current(raw)
+      return validated(policyInput,body,c=>policies(store.db,role,c))
+    }
+    @Post('citizen/inbox') @HttpCode(200) @Header('Cache-Control','no-store')
+    inbox(@Body() body:unknown){
+      return validated(notification,body,c=>notices(store.db,c))
+    }
+    @Post('demo/queue') @HttpCode(200) @Header('Cache-Control','no-store')
+    async queue(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated<z.infer<typeof staff>,unknown>(staff,body,async c=>{if(c.role!==actor)throw new Denied();return c.code?work.detail(actor,c.code):work.list(actor)})
+    }
+    @Post('demo/actions') @HttpCode(200)
+    async action(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated(change,body,async c=>{if(c.role!==actor)throw new Denied();await work.change({...c,role:actor});return {ok:true}})
+    }
+    @Post('tracking/timeline') @HttpCode(200) @Header('Cache-Control','no-store')
+    timeline(@Body() body:unknown){
+      return validated(timeline,body,c=>work.timeline(hash(c.token),c.session))
+    }
+    @Post('demo/votes') @HttpCode(200)
+    vote(@Body() body:unknown){
+      return validated(feedback,body,c=>work.vote(c))
+    }
+    @Post('demo/messages') @HttpCode(200) @Header('Cache-Control','no-store')
+    async send(@Body() body:unknown){
+      const parsed=command.safeParse(body)
+      if(!parsed.success) throw new BadRequestException()
+      try{return await store.send(parsed.data)}
+      catch(e){
+        if(e instanceof Conflict) throw new ConflictException()
+        if(e instanceof InvalidInput) throw new BadRequestException()
+        throw e
+      }
+    }
+    @Post('tracking/resolve') @HttpCode(200) @Header('Cache-Control','no-store')
+    async track(@Body() body:{token?:string}){
+      if(typeof body?.token!=='string'||!/^([a-f0-9]{64})$/.test(body.token)) throw new BadRequestException()
+      const result=await store.track(body.token)
+      if(!result) throw new NotFoundException()
+      return result
+    }
+  }
+  @Module({controllers:[IntakeController]})
+  class AppModule {}
+  const app=await NestFactory.create<import('@nestjs/platform-express').NestExpressApplication>(AppModule,{rawBody:true})
+  app.useBodyParser('json',{limit:'4mb'})
+  app.use(async(req:Request,res:HttpResponse,next:NextFunction)=>{
+    res.setHeader('Cache-Control','no-store')
+    const webhook=req.path==='/v1/webhooks/whatsapp'
+    if(req.method==='GET'||webhook)return next()
+    const origin=req.headers.origin
+    if(origin&&(hosted?origin!==process.env.PUBLIC_ORIGIN:!/^http:\/\/(127\.0\.0\.1|localhost):(3000|3105)$/.test(origin)))return res.sendStatus(403)
+    if(req.headers['x-janasetu']!=='local')return res.sendStatus(403)
+    const key=hosted?req.headers['x-forwarded-for']?.toString().split(',').at(-1)?.trim():req.socket.remoteAddress
+    try{
+      if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:req.path.includes('/login')?15:180))return res.sendStatus(429)
+    }catch{return res.sendStatus(503)}
+    next()
+  })
+  await app.listen(4310,process.env.CONTAINER==='1'?'0.0.0.0':'127.0.0.1')
+}
+main().catch(e=>{console.error(e);process.exit(1)})

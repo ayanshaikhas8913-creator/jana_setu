@@ -1,0 +1,130 @@
+'use client'
+import {MapPin,type Point} from './pin'
+import {ClipInput} from './clip'
+import {preview} from './photo'
+import {post} from './client'
+import {useState,useRef,useEffect} from 'react'
+import {categories,places,type Reply} from '../../../packages/contracts/intake'
+
+const sample='सड़क पर बड़ा गड्ढा है'
+const labels=['Consent','Issue','Location','Receipt']
+const initial:Reply={step:'consent',version:0}
+export default function Home(){
+  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false})
+  const [coords,setCoords]=useState('')
+  useEffect(()=>{post<typeof mode>('capabilities',{}).then(setMode).catch(()=>setWarning('Local service unavailable.'))},[])
+  const [english,setEnglish]=useState(false)
+  const [reply,setReply]=useState(initial)
+  const [text,setText]=useState('')
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [pin,setPin]=useState<Point>()
+  const [clip,setClip]=useState<string>()
+  const [photo,setPhoto]=useState<string>()
+  const [warning,setWarning]=useState('')
+  const session=useRef('')
+  const pending=useRef<{message:string,input:string}> (undefined)
+  const {step,place,category}=reply
+  const index=step==='done'?3:step==='consent'?0:step==='location'||step==='locate'?2:1
+  const prompt={
+    consent:'क्या हम इस डेमो के लिए आपकी शिकायत सेव कर सकते हैं?',
+    describe:'समस्या के बारे में बताइए।',
+    select:'सही विभाग या श्रेणी चुनें।',
+    category:'क्या यह श्रेणी सही है?',
+    locate:'समस्या कहाँ है? एक जगह चुनें।',
+    location:'क्या यह जगह सही है?',
+    done:'आपकी शिकायत दर्ज हो गई है।'
+  }[step]
+  const translated={consent:'May we save this fictional report on this computer?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Is this the right location?',done:'Your report is registered.'}[step]
+  const [transcript,setTranscript]=useState('')
+  async function speech(){
+    if(!clip||busy)return
+    setBusy(true);setWarning('')
+    try{
+      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip,consent:true})
+      setTranscript(result.text)
+    }catch{setWarning('Transcription unavailable. You can type or send the original clip for review.')}
+    finally{setBusy(false)}
+  }
+  async function send(input:string){
+    if(busy||!input.trim())return
+    session.current ||= crypto.randomUUID()
+    pending.current ??= {message:crypto.randomUUID(),input}
+    setBusy(true)
+    setError('')
+    try{
+      const confirmed=step==='location'&&input==='Yes'
+      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip}:{}),session:session.current,version:reply.version})})
+      if(res.status===400&&input.startsWith('gps:')){
+        pending.current=undefined
+        setWarning('Select a location inside a single supported ward.')
+        return
+      }
+      if(res.status===400&&(photo||clip)){
+        setClip(undefined)
+        setPhoto(undefined)
+        pending.current=undefined
+        setWarning('Attachment rejected. Use supported media up to 60 seconds. Confirm again without attachments.')
+        return
+      }
+      if(!res.ok) throw new Error()
+      const next:Reply=await res.json()
+      if(next.token){
+        const key='reporters:'+next.token
+        const ids:string[]=JSON.parse(localStorage.getItem(key)||'[]')
+        localStorage.setItem(key,JSON.stringify([...new Set([...ids,session.current])]))
+      }
+      setWarning('')
+      setReply(next)
+      pending.current=undefined
+      setText('')
+    }catch{setError('Message not confirmed. Retry the same message.')}
+    finally{setBusy(false)}
+  }
+  const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:places):step==='consent'?['Yes, start demo']:['Yes','No']
+  return <>
+    <section><small>CITIZEN SERVICES</small><h1>Report a <br/>local issue<span>.</span></h1>
+      <p>Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.</p>
+      <ol>{labels.map((label,i)=><li key={label} aria-current={i===index?'step':undefined} className={i<=index?'active':''}>{label}</li>)}</ol>
+      <svg viewBox="0 0 420 130" aria-hidden="true"><path fill="#c7e0d8" d="M0 99V69h34V43h27v27h31V54h36v45h168V53h28V35h29v46h19V59h26v40Z"/><circle cx="251" cy="43" r="30" fill="#ffb86b"/><g stroke="#11685e" strokeWidth="4" fill="none"><path d="M0 91H420M102 99V19M308 99V19M0 89Q61 81 102 26Q205 144 308 26Q346 79 420 89M10 106H410M61 118H190M212 118H373"/><path strokeWidth="2" d="M71 59V91M47 74V91M130 53V91M160 74V91M250 74V91M280 53V91M342 61V91M368 76V91"/></g></svg>
+    </section>
+    <article><div className="bar">JanaSetu <button className="lang" onClick={()=>setEnglish(!english)}>{english?'हिन्दी':'English'}</button></div>
+    <div className="body">
+      <small>STEP {index+1} OF 4 · {labels[index].toUpperCase()}</small>
+      <div aria-live="polite"><h2 lang={english?'en':'hi'}>{english?translated:prompt}</h2>
+      {category&&<p>Category <strong>{category}</strong></p>}
+      {place&&<p>Location <strong>{place}</strong></p>}</div>
+      {step==='locate'&&mode.spatial&&<><label>Issue coordinates<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
+       <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>Find ward</button>
+       <button disabled={busy} onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.'))}>Use current location</button></>}
+      {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
+      {step==='consent'&&<p>Use fictional details only. Messages stay in the local demo database. Close this page to decline.</p>}
+      {warning&&<p role="alert">{warning}</p>}
+      {error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
+      <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
+        <textarea aria-label="Describe a fictional issue" placeholder="Type a sample issue…" maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
+        <label>Optional sample photo
+          <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
+            const file=e.target.files?.[0]
+            setWarning('');setPhoto(undefined)
+            if(!file)return
+            setBusy(true)
+            try{setPhoto(await preview(file))}catch(err){setWarning((err as Error).message)}finally{setBusy(false)}
+          }}/>
+        </label>
+
+        <ClipInput onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/>
+        {clip&&mode.speech&&<>
+          <p>Optional · Send this audio file to Groq Whisper for transcription. Only use fictional recordings without personal details.</p>
+          <button type="button" disabled={busy} onClick={speech}>Send audio to Groq for transcription</button>
+          {transcript&&<><label>Review transcript<textarea value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
+          <button type="button" disabled={busy||transcript.length>500} onClick={()=>setText(transcript)}>Use as description · {transcript.length}/500</button></>}
+        </>}
+        {photo&&<img width="120" src={photo} alt="Sample complaint preview"/>}
+        <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
+        <button disabled={busy||(!text.trim()&&!clip&&!photo)}>Send →</button>
+      </form>:options.map(option=><button disabled={busy} key={option} onClick={()=>send(step==='consent'?'Yes':option)}>{option}</button>)}
+      {step!=='consent'&&<a className="reset" href="/">Start over</a>}
+    </div></article>
+  </>
+}

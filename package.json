@@ -1,0 +1,43 @@
+{
+  "name": "janasetu",
+  "private": true,
+  "scripts": {
+    "start": "concurrently -k \"npm run api\" \"next start apps/web -H 127.0.0.1 -p 3105\"",
+    "api:spec": "tsx apps/api/openapi.ts",
+    "db:migrate": "tsx apps/api/migrate.ts",
+    "db:wards": "tsx apps/api/import-wards.ts",
+    "dev": "concurrently -k \"npm run api\" \"npm run web\"",
+    "api": "tsx apps/api/main.ts",
+    "web": "next dev apps/web -H 127.0.0.1",
+    "build": "next build apps/web",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.3",
+    "@nestjs/common": "11",
+    "@nestjs/core": "11",
+    "@nestjs/platform-express": "11",
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
+    "mediabunny": "^1.66.8",
+    "next": "15.5.31",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "react": "19",
+    "react-dom": "19",
+    "redis": "^6.4.0",
+    "reflect-metadata": "0.2",
+    "rxjs": "7",
+    "sharp": "^0.35.6",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "concurrently": "9",
+    "tsx": "4",
+    "typescript": "5.9"
+  }
+}

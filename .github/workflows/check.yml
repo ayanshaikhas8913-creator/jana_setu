@@ -1,0 +1,50 @@
+name: JanaSetu checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Verify synthetic workflow
+        run: |
+          npm run api &
+          node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3105 &
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3105/ > /dev/null
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS -H 'X-JanaSetu: local' -X POST http://127.0.0.1:4310/v1/auth/me
+          node tests/smoke.mjs
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MIGRATION_URL: postgres://postgres:fixture@127.0.0.1:55432/postgres
+      DATABASE_URL: postgres://city_fixture_app:limited@127.0.0.1:55432/postgres
+      CITY_ID: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Start isolated PostgreSQL with PostGIS and pgvector
+        run: |
+          docker build -f infra/postgres.Dockerfile -t civic-db .
+          docker run --name fixture -d -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=fixture civic-db
+          until docker exec fixture pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done
+          docker exec fixture psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE city_fixture_app LOGIN PASSWORD 'limited'; CREATE ROLE city_second_app LOGIN PASSWORD 'other';"
+          npm run db:migrate
+          CITY_ID=second npm run db:migrate
+          npm run db:wards -- tests/wards.geojson
+          node_modules/.bin/tsx tests/postgres.integration.ts

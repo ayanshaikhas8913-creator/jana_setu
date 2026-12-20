@@ -1,0 +1,22 @@
+.desk{width:100%}
+.desk h1{font-size:52px;margin:5px 0}
+.desk p{max-width:none}
+.desk button,.desk select,.desk input{font:inherit;font-size:14px;padding:10px 14px;border-radius:9px}
+.desk select,.desk input{display:block;width:100%;margin:7px 0 10px;background:white;color:inherit;border:1px solid #bed1cb}
+.desk label{display:block;font-size:14px;color:#375657;margin-top:12px}
+.heading,.line,.metrics{display:flex;align-items:center;gap:16px}
+.heading div,.line small{margin-right:auto}
+.heading button,.line button{width:auto;margin:0}
+.line button{color:#08675d;background:#eef5f2}
+.metrics button,.desk .case,.panel{background:white;color:#163739;text-align:left;border:1px solid #d3e0db}
+.metrics button{flex:1}
+.metrics strong{font-size:28px}
+.desk button[aria-pressed=true],.desk .case:hover{background:#e0f2eb;border-color:#0e7665}
+.workspace{display:grid;grid-template-columns:minmax(250px,32%) 1fr;gap:28px;margin-top:24px;align-items:start}
+.panel{padding:clamp(18px,4vw,42px);border-radius:18px;overflow-wrap:anywhere}
+.panel img{max-width:100%;border-radius:8px}
+.panel h3{font-size:17px;border-top:1px solid #dbe6e0;padding-top:18px}
+blockquote{border-left:3px solid #72b2a3;padding-left:16px;margin:12px 0}
+[role=alert]{color:#952e16}
+@media(max-width:760px){.workspace{display:block}.heading,.metrics{flex-wrap:wrap;gap:6px}.metrics button{flex-basis:40%}.panel{margin-top:20px}.workspace aside{max-height:375px;overflow:auto}}
+@media print{header,.heading,.metrics,aside,.desk>p,.actions,.line button{display:none!important}.workspace,main{display:block;margin:0;width:100%;padding:0}.panel{border:none}}

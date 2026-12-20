@@ -1,0 +1,179 @@
+'use client'
+import {useEffect,useState} from 'react'
+import {roles,officers,factors,type Role,type Action,type Summary,type Detail} from '../../../../packages/contracts/work'
+import {post,date} from '../client'
+import './desk.css'
+
+import {Camera} from './camera'
+import {Operations,describe} from './operations'
+import {departments,impact} from '../../../../packages/contracts/operations'
+import {recommendation} from '../../../../packages/modules/advice'
+import {MapPin} from '../pin'
+import {ClipInput,Player} from '../clip'
+import {preview} from '../photo'
+export default function Desk(){
+ const [sso,setSSO]=useState(false)
+ const [actor,setActor]=useState<Role|null>()
+ const [role,setRole]=useState<Role>('Dispatcher')
+ const [error,setError]=useState('')
+ const [busy,setBusy]=useState(false)
+ useEffect(()=>{
+   const expire=()=>{setActor(null);setError('Session expired. Sign in again.')}
+   window.addEventListener('staff-expired',expire)
+   post<{role:Role|null,sso:boolean}>('auth/me',{}).then(r=>{setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Local API unavailable.')})
+   return ()=>window.removeEventListener('staff-expired',expire)
+ },[])
+ async function logout(){
+   try{await post('auth/logout',{});setActor(null);setError('')}
+   catch{setError('Sign out failed. Retry when the API is available.')}
+ }
+ if(actor===undefined)return <p>Checking staff access…</p>
+ if(!actor&&sso)return <section><h1>Staff access</h1><a className="button" href="/v1/auth/start">Sign in with government account</a></section>
+ if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/></div>
+ return <><section><small>MUNICIPAL OPERATIONS</small><h1>Staff sign in<span>.</span></h1>
+   <p>Choose your local account. Dispatchers assign work, officers submit evidence and supervisors review repairs.</p>
+   <p>For this preview, find the generated passcodes in <code>.local/staff.json</code> on the host computer.</p></section>
+   <article><div className="bar">Staff access</div><form className="body desk" onSubmit={async event=>{
+     event.preventDefault()
+     const passcode=new FormData(event.currentTarget).get('passcode')
+     setBusy(true);setError('')
+     try{const user=await post<{role:Role}>('auth/login',{role,passcode});setActor(user.role)}
+     catch{setError('Sign in failed. Check the account and passcode. After five failed attempts wait one minute.')}
+     finally{setBusy(false)}
+   }}>
+    <label>Account<select value={role} onChange={e=>setRole(e.target.value as Role)}>{roles.map(r=><option key={r}>{r}</option>)}</select></label>
+    <label>Local passcode<input type="password" name="passcode" required autoComplete="current-password"/></label>
+    {error&&<p role="alert">{error}</p>}
+    <button disabled={busy}>Sign in</button>
+   </form></article></>
+}
+function Queue({role,logout}:{role:Role,logout:()=>void}){
+ const [insights,setInsights]=useState(false)
+ const [rows,setRows]=useState<Summary[]>([])
+ const [selected,select]=useState('')
+ const [detail,setDetail]=useState<Detail>()
+ const [search,setSearch]=useState('')
+ const [dept,setDept]=useState('')
+ const [filter,setFilter]=useState('Open')
+ const [error,setError]=useState('')
+ const [refresh,reload]=useState(0)
+ const [loaded,setLoaded]=useState(false)
+ useEffect(()=>{
+   let active=true
+   setLoaded(false)
+   setError('')
+   setDetail(undefined)
+   post<Summary[]>('demo/queue',{role}).then(list=>{
+     if(active){setRows(list);setLoaded(true)}
+   }).catch(()=>{if(active)setError('Cannot load queue. Check the local API.')})
+   return ()=>{active=false}
+ },[role,refresh])
+ const visible=rows.filter(c=>(!dept||dept===c.department)&&
+   (filter==='All'||(filter==='Open'?c.state!=='Resolved':filter==='Escalated'?c.escalated&&c.state!=='Resolved':filter==='Review'?c.state==='Evidence review'||c.extension_reason:c.state===filter))&&
+   [c.code,c.location,c.category,c.description].join(' ').toLowerCase().includes(search.toLowerCase()))
+ const id=visible.find(c=>c.code===selected)?.code||visible[0]?.code
+ useEffect(()=>{
+   if(!loaded||!id)return
+   let active=true
+   setDetail(undefined)
+   post<Detail>('demo/queue',{role,code:id}).then(c=>{if(active)setDetail(c)}).catch(()=>{if(active)setError('Refresh to reload case details.')})
+   return ()=>{active=false}
+ },[role,id,loaded,refresh])
+ const open=rows.filter(c=>c.state!=='Resolved')
+ return <div className="desk">
+   <div className="heading"><div><small>MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1></div>
+   <strong>{role}</strong><button onClick={logout}>Sign out</button>
+   <button onClick={()=>reload(refresh+1)}>Refresh</button></div>
+   <p>Local preview · Use fictional cases only. Sign out to change accounts.</p>
+   {(role==='Dispatcher'||role==='Supervisor')&&<div className="tabs"><button aria-pressed={!insights} onClick={()=>setInsights(false)}>Case queue</button><button aria-pressed={insights} onClick={()=>setInsights(true)}>Insights & policies</button></div>}
+   {insights?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
+   <div className="metrics">{[['Open',open.length],['Review',open.filter(c=>c.state==='Evidence review'||c.extension_reason).length],['Escalated',open.filter(c=>c.escalated).length],['Resolved',rows.length-open.length]].map(([label,n])=>
+     <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(String(label))}>{label}<strong>{n}</strong></button>)}</div>
+   {error&&<p role="alert">{error}</p>}
+   <div className="workspace"><aside>
+     <input type="search" placeholder="Find a case or location" aria-label="Search" value={search} onChange={e=>setSearch(e.target.value)}/>
+     <select aria-label="Department" value={dept} onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(rows.map(c=>c.department))).map(d=><option key={d}>{d}</option>)}</select>
+     <div className="line"><small>{filter} · {visible.length}</small><button onClick={()=>{setFilter('All');setDept('');setSearch('')}}>Show all</button></div>
+     {!loaded&&!error&&<p>Loading cases…</p>}
+     {loaded&&!visible.length&&<p>No matching cases. <a href="/">Create a report →</a></p>}
+     {visible.map(c=><button key={c.code} className="case" aria-pressed={c.code===id} onClick={()=>select(c.code)}>
+       <small>{c.code} · {c.score} pts</small><strong>{c.category} · {c.location}</strong>{c.state}{c.escalated&&c.state!=='Resolved'?' · Escalated':''}</button>)}
+   </aside>
+   {loaded&&detail&&detail.code===id?<Panel key={id+role+detail.version} c={detail} role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<div className="panel">Select a case to see its history and next steps.</div>}</div></>}
+ </div>
+}
+
+function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:()=>void}){
+ const [note,setNote]=useState('')
+ const [severity,setSeverity]=useState(c.severity)
+ const [clip,setClip]=useState<string>()
+ const [captureId,setCaptureId]=useState<string>()
+ const [photo,setPhoto]=useState<string>()
+ const [busy,setBusy]=useState(false)
+ const [error,setError]=useState('')
+ const choices=c.choices
+ const [officer,setOfficer]=useState(choices[0]?.name)
+ const dispatch=role==='Dispatcher',supervisor=role==='Supervisor',mine=c.owner_name===role
+ const [department,setDepartment]=useState(c.department)
+ async function act(action:Action){
+   setBusy(true);setError('')
+   try{
+     await post('demo/actions',{role,code:c.code,version:c.version,action,note,officer,severity,department:action==='route'?department:undefined,captureId:action==='proof'?captureId:undefined,clip:action==='proof'?clip:undefined,photo:action==='proof'?photo:undefined})
+     refresh()
+   }catch(e){setError((e as Error).message)}
+   finally{setBusy(false)}
+ }
+ const button=(action:Action,label:string,min=1)=><button disabled={busy||note.trim().length<min} onClick={()=>act(action)}>{label}</button>
+ return <div className="panel">
+   <div className="line"><small>{c.code} · {c.ward}</small><button onClick={()=>window.print()}>Print / PDF</button></div>
+   <h2>{c.category} · {c.location}</h2>
+   <strong>{c.state} {c.escalated&&c.state!=='Resolved'?' · Escalated':''}</strong>
+   <p>{c.department} · {c.owner_name||'Unassigned'}</p>
+   <p>Registered {date(c.registered_at)}<br/>Due {date(c.due_at)}</p>
+   {c.previous_code&&<p>Repeat of {c.previous_code}. Previous officer {c.excluded} excluded.</p>}
+   <h3>Priority · {c.score} / 100</h3>
+   <p>{describe(c.snapshot.parts)}</p>
+   <p>Illustrative ward population · {impact[c.ward]} · Revision {c.snapshot.revision}</p>
+   <details><summary>Priority history & weights</summary>{c.history.map((s,i)=><p key={i}><strong>{s.score}/100 · {date(s.at)} · Revision {s.revision}</strong>Weights · {describe(s.weights)}<br/>Points · {describe(s.parts)}</p>)}</details>
+   {c.feedback.map(f=><blockquote key={f.round}><strong>Citizen dispute · Attempt {f.round}</strong>{f.comment}{f.photo&&<img src={f.photo} alt="Dispute evidence"/>}</blockquote>)}
+   <h3>Suggested first step</h3><p>{recommendation(c.category)}</p>
+   <h3>Linked reports · {c.reporters}</h3>
+   {c.reports.map((r,i)=><blockquote key={i}>{r.description}<p>{r.match_reason}</p>{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
+   {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}</div>)}
+   {c.extension_reason&&<p>Pending {c.extension_hours}-hour extension · {c.extension_reason}</p>}
+   {c.state==='Awaiting citizen'&&<p>Waiting for each reporter to confirm through their original browser.</p>}
+   {c.state!=='Resolved'&&<div className="actions">
+     <h3>Next steps · {role}</h3>
+     {(dispatch||supervisor||mine&&c.state==='In progress')&&<textarea maxLength={600} value={note} onChange={e=>setNote(e.target.value)} placeholder="Review reason or repair notes" aria-label="Action reason"/>}
+     {dispatch&&<>
+       {c.state==='Registered'&&<><label>Responsible department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
+       {department!==c.department&&button('route','Change department with reason')}</>}
+       {['Registered','Assigned','Reopened'].includes(c.state)&&!c.extension_reason&&<>
+         <label>Available officers · specialty and workload<select value={officer} onChange={e=>setOfficer(e.target.value as typeof officer)}>{choices.map(o=><option value={o.name} key={o.name}>{o.name} · {o.count}/{o.capacity} · {o.specialty} {o.resources}</option>)}</select></label>
+         {choices.length?button('assign','Assign work',0):<p>No eligible staff. Escalate for review.</p>}</>}
+       <label>Severity<select value={severity} onChange={e=>setSeverity(Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>{button('severity','Save severity with reason')}
+     </>}
+     {mine&&['Assigned','Reopened'].includes(c.state)&&button('start','Start work',0)}
+     {mine&&c.state==='In progress'&&<>
+       <Camera item={c} disabled={busy} onPhoto={(data,id)=>{setPhoto(data);setCaptureId(id);setError('')}}/>
+       <label>Gallery photo (optional)<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
+         const file=e.target.files?.[0];setPhoto(undefined);setCaptureId(undefined);setError('')
+         if(!file)return
+         setBusy(true)
+         try{setPhoto(await preview(file))}catch(err){setError((err as Error).message)}finally{setBusy(false)}
+       }}/></label>
+       <ClipInput onChange={setClip} disabled={busy}/>
+       {photo&&<img src={photo} alt="Repair preview"/>}
+       {button('proof','Submit evidence · 10+ characters',10)}
+       {!c.extension_reason&&button('extend','Request '+c.extension_hours+' more hours')}
+     </>}
+     {supervisor&&c.state==='Evidence review'&&<>{button('accept','Send for citizen confirmation')}{button('reject','Return for more work')}</>}
+     {supervisor&&c.extension_reason&&<>{button('approve','Approve extension')}{button('deny','Deny extension')}</>}
+     {(dispatch||supervisor)&&!c.escalated&&button('escalate','Escalate with reason')}
+     {mine&&c.state==='Evidence review'&&<p>Waiting for supervisor review.</p>}
+     {error&&<p role="alert">{error}</p>}
+   </div>}
+   <h3>Case history</h3>
+   {c.events.map((e,i)=><p key={i}><strong>{e.kind} · {e.actor||'Citizen'}</strong>{date(e.at)} {e.note}</p>)}
+ </div>
+}

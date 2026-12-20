@@ -1,0 +1,10 @@
+node_modules
+**/.next
+.local
+.env*
+.git
+*.log
+**/*.tsbuildinfo
+**/*.pem
+**/*.key
+**/staff.json

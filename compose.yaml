@@ -1,0 +1,21 @@
+name: janasetu
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env.hosted
+    environment:
+      JANASETU_MODE: hosted
+    expose: ["4310"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4310/v1/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      retries: 5
+  web:
+    build: .
+    command: ["node","node_modules/next/dist/bin/next","start","apps/web","-H","0.0.0.0","-p","3105"]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:3105:3105"]
+    restart: unless-stopped

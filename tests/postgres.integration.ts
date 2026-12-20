@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {openStore} from '../apps/api/store'
+import {InvalidInput} from '../packages/modules/intake'
+
+async function main(){
+ if(process.env.CITY_ID!=='fixture'||!process.env.DATABASE_URL)throw Error('Use the isolated fixture database')
+ const store=await openStore(undefined,process.env.DATABASE_URL)
+ try{
+   const session=randomUUID()
+   let version=0
+   const send=(input:string)=>store.send({session,input,message:randomUUID(),version})
+   for(const input of ['Yes','Pothole on road','Yes'])version=(await send(input)).version
+   await assert.rejects(send('gps:0,0'),InvalidInput)
+   version=(await send('gps:10.5,10.5')).version
+   const receipt=await send('Yes')
+   const record=await store.work.detail('Dispatcher',receipt.code!)
+   assert.equal(record.ward,'Fixture North')
+   assert.equal(record.department,'Public Works')
+   await store.work.change({role:'Dispatcher',code:record.code,version:record.version,action:'assign',officer:'Dev Shah',note:''})
+   await assert.rejects(store.db.query('SELECT * FROM city_second.problems'))
+   await assert.rejects(store.db.query("UPDATE problem_status_events SET kind='Changed'"))
+   console.log('PostGIS, assignment and tenant boundaries verified')
+ }finally{await store.db.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

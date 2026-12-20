@@ -1,0 +1,49 @@
+import {createHash,randomBytes} from 'node:crypto'
+import {ForbiddenException,UnauthorizedException} from '@nestjs/common'
+import {z} from 'zod'
+import type {Database} from './database'
+import {roles,type Role} from '../../packages/contracts/work'
+
+const digest=(s:string)=>createHash('sha256').update(s).digest('hex')
+export const identityConfig=z.object({
+ PUBLIC_ORIGIN:z.url().startsWith('https://'),OIDC_ISSUER:z.url().startsWith('https://'),
+ OIDC_CLIENT_ID:z.string().min(1),OIDC_CLIENT_SECRET:z.string().min(12),CITY_ID:z.string().min(2),
+ OIDC_MFA_ACR:z.string().min(1)
+})
+export function staffClaims(claims:Record<string,unknown>,city:string,acr:string){
+ const role=z.enum(roles).safeParse(claims.janasetu_role)
+ if(!role.success||claims.janasetu_city!==city||claims.acr!==acr||typeof claims.sub!=='string'||!claims.sub)throw new ForbiddenException()
+ return {actor:role.data,subject:claims.sub}
+}
+export async function identity(db:Database,config:z.infer<typeof identityConfig>){
+ const oidc=await import('openid-client')
+ const provider=await oidc.discovery(new URL(config.OIDC_ISSUER),config.OIDC_CLIENT_ID,config.OIDC_CLIENT_SECRET)
+ const redirect=config.PUBLIC_ORIGIN+'/v1/auth/callback'
+ return {
+  async begin(){
+    const state=oidc.randomState(),nonce=oidc.randomNonce(),verifier=oidc.randomPKCECodeVerifier()
+    await db.query('INSERT INTO oidc_flows(state,nonce,verifier) VALUES($1,$2,$3)',[state,nonce,verifier])
+    return {state,url:oidc.buildAuthorizationUrl(provider,{redirect_uri:redirect,scope:'openid',state,nonce,
+      acr_values:config.OIDC_MFA_ACR,code_challenge:await oidc.calculatePKCECodeChallenge(verifier),code_challenge_method:'S256'}).href}
+  },
+  async finish(query:string,state:string){
+    const callback=new URL(redirect)
+    callback.search=query
+    if(!state||callback.searchParams.get('state')!==state)throw new UnauthorizedException()
+    const flow=(await db.query<{verifier:string,nonce:string}>("UPDATE oidc_flows SET used=true WHERE state=$1 AND NOT used AND created>now()-interval '5 minutes' RETURNING verifier,nonce",[state])).rows[0]
+    if(!flow)throw new UnauthorizedException()
+    const tokens=await oidc.authorizationCodeGrant(provider,callback,{expectedState:state,expectedNonce:flow.nonce,pkceCodeVerifier:flow.verifier,idTokenExpected:true})
+    const {actor,subject}=staffClaims(tokens.claims()??{},config.CITY_ID,config.OIDC_MFA_ACR)
+    const token=randomBytes(24).toString('base64url')
+    await db.query('INSERT INTO access_sessions(digest,actor,subject) VALUES($1,$2,$3)',[digest(token),actor,subject])
+    return token
+  },
+  async resolve(token:string){
+    if(!token)return
+    return (await db.query<{actor:Role}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours' RETURNING actor`,[digest(token)])).rows[0]?.actor
+  },
+  async logout(token:string){
+    await db.query('UPDATE access_sessions SET revoked=true WHERE digest=$1',[digest(token)])
+  }
+ }
+}

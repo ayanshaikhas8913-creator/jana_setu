@@ -1,0 +1,57 @@
+import {writeFileSync} from 'node:fs'
+import {z} from 'zod'
+import {credentials} from './auth'
+import {command} from './store'
+import {change,feedback,staff,timeline} from './work'
+import {notification,policyInput} from './operations'
+import {settings} from './management'
+import {reviewRequest,ownRequest} from './privacy'
+import {captureInput} from './capture'
+import {speechInput} from './speech'
+
+const paths:Record<string,unknown>={}
+function endpoint(path:string,summary:string,body?:z.ZodType,security?:string){
+ const verb=body?'post':'get'
+ const callback=path==='auth/callback'||path==='auth/start'
+ const schema=body?z.toJSONSchema(body,{io:'input',unrepresentable:'any'}):undefined
+ paths['/v1/'+path]={[verb]:{
+  summary,
+  security:security?[{[security]:[]}]:[],
+  parameters:verb==='post'&&path!=='webhooks/whatsapp'?[{name:'X-JanaSetu',in:'header',required:true,schema:{type:'string',const:'local'}}]:[],
+  requestBody:body?{required:true,content:{'application/json':{schema}}}:undefined,
+  responses:{[callback?'302':'200']:{description:callback?'Redirect':'Success'},400:{description:'Invalid request'},401:{description:'Session required'},403:{description:'Forbidden'},409:{description:'Version or state conflict'},429:{description:'Rate limit'},503:{description:'Provider unavailable'}}
+ }}
+}
+const empty=z.object({})
+endpoint('health','Database health')
+endpoint('auth/start','Start OIDC flow')
+endpoint('auth/callback','Exchange OIDC code with PKCE, state and nonce validation')
+endpoint('auth/login','Local staff login',credentials)
+endpoint('auth/me','Session and sign-in mode',empty)
+endpoint('auth/logout','Revoke session',empty)
+endpoint('capabilities','Configured integrations',empty)
+endpoint('overview','Aggregate city counts',empty)
+endpoint('citizen/transcribe','Opt-in Groq audio transcription',speechInput)
+endpoint('demo/messages','Advance a single intake session',command)
+endpoint('demo/queue','Ranked queue or individual case',staff,'session')
+endpoint('demo/actions','Version-checked case command',change,'session')
+endpoint('demo/votes','Linked reporter decision',feedback)
+endpoint('tracking/resolve','Resolve public tracking link',z.object({token:z.string().regex(/^[a-f0-9]{64}$/)}))
+endpoint('tracking/timeline','Read redacted case events and optional personal voting status',timeline)
+endpoint('citizen/privacy','Request withdrawal, status or export',ownRequest)
+endpoint('citizen/inbox','Read notifications and update read position',notification)
+endpoint('staff/settings','Roster and SLA rules',settings,'session')
+endpoint('staff/privacy','Review requests for content redaction',reviewRequest,'session')
+endpoint('staff/policies','Priority proposal and approval workflow',policyInput,'session')
+endpoint('staff/capture','Issue location-bound evidence capture challenge',captureInput,'session')
+endpoint('staff/media','Retrieve assigned case attachment',z.object({id:z.uuid(),code:z.string().max(24)}),'session')
+endpoint('staff/audit','Supervisor access log',empty,'session')
+endpoint('staff/jobs','Supervisor job monitoring and retry',z.object({retry:z.uuid().optional()}),'session')
+endpoint('webhooks/whatsapp','Signed Meta event',z.object({entry:z.array(z.unknown())}),'signature')
+const hook=paths['/v1/webhooks/whatsapp'] as Record<string,unknown>
+hook.get={summary:'Verify webhook subscription',parameters:['hub.mode','hub.verify_token','hub.challenge'].map(name=>({name,in:'query',required:true,schema:{type:'string'}})),responses:{200:{description:'Echo challenge'},403:{description:'Invalid verification token'}}}
+const spec={openapi:'3.1.0',info:{title:'JanaSetu API',version:'1.0.0'},paths,components:{securitySchemes:{
+ session:{type:'apiKey',in:'cookie',name:'js_staff'},signature:{type:'apiKey',in:'header',name:'X-Hub-Signature-256'}
+}}}
+writeFileSync('docs/openapi.json',JSON.stringify(spec,null,2)+'\n')
+console.log(Object.keys(paths).length+' API paths')

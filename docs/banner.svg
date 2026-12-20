@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 294" role="img" aria-labelledby="title">
+<title id="title">JanaSetu — Connecting residents and municipal teams</title>
+<rect width="1200" height="294" rx="24" fill="#092f36"/>
+<circle cx="939" cy="103" r="64" fill="#ffbc73"/>
+<path fill="#165357" d="M582 214V139h42V94h52v96h46V155h68V116h42v98h160v-67h56V90h36v28h35V78h42v85h39v51Z"/>
+<g stroke="#8fe1c9" fill="none" stroke-width="5" stroke-linecap="round">
+<path d="M566 212H1200M743 228V67M1025 228V67M566 207Q660 200 743 78Q884 300 1025 78Q1110 193 1200 204"/>
+<path stroke-width="2" d="M610 198V212M652 178V212M700 132V212M778 126V212M814 162V212M850 183V212M884 189V212M918 183V212M954 162V212M990 126V212M1068 129V212M1110 165V212M1152 191V212"/>
+<path stroke="#428d88" stroke-width="3" d="M576 238H1151M675 252H885M941 252H1180M749 267H1040"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="62" y="69" letter-spacing="4" fill="#8fe1c9" font-size="17" font-weight="600">CIVIC SERVICES</text>
+<text x="58" y="164" font-size="90" font-weight="700" letter-spacing="-4" fill="white">Jana<tspan fill="#8fe1c9">Setu</tspan></text>
+<text x="63" y="218" font-size="23" fill="#e1f1ea">Report a problem. Follow the repair.</text>
+<text x="63" y="249" font-size="23" fill="#e1f1ea">Confirm the result.</text>
+</g></svg>

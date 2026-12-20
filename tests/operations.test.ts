@@ -1,0 +1,69 @@
+import {wav} from './fixture'
+import {transcribe} from '../apps/api/speech'
+import {ownData,reviewPrivacy} from '../apps/api/privacy'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {openStore} from '../apps/api/store'
+import {notices,policies,policyInput} from '../apps/api/operations'
+import {validateClip} from '../apps/api/media'
+import {Denied} from '../apps/api/work'
+
+test('private notices, media ownership, spatial boundary, two-person priority control',async t=>{
+ const {work,send,db}=await openStore()
+ t.after(()=>db.close())
+ assert.equal(await validateClip(wav()),'audio/wav')
+ await assert.rejects(validateClip(Buffer.from('not a recording').toString('base64')))
+ async function create(x:number){
+   const session=randomUUID()
+   let version=0
+   for(const input of ['Yes','Traffic signal broken','Yes','Lake Road'])
+     await send({session,input,version:version++,message:randomUUID()})
+   return {session,...await send({session,input:'Yes',version,message:randomUUID(),pin:{x,y:10},clip:wav()})}
+ }
+ const voiceSession=randomUUID()
+ await send({session:voiceSession,version:0,input:'Yes',message:randomUUID()})
+ const payload={session:voiceSession,clip:wav(),consent:true as const}
+ const fake:typeof fetch=async(url,opts)=>{
+   assert.equal(url,'https://api.groq.com/openai/v1/audio/transcriptions')
+   const form=opts?.body as FormData
+   assert.equal(form.get('model'),'whisper-large-v3-turbo')
+   assert.equal((form.get('file') as File).type,'audio/wav')
+   return Response.json({text:'सड़क पर गड्ढा है'})
+ }
+ assert.equal((await transcribe(db,payload,'fake',fake)).text,'सड़क पर गड्ढा है')
+ await assert.rejects(transcribe(db,payload,'',fake))
+ await assert.rejects(transcribe(db,{...payload,session:randomUUID()},'fake',fake))
+ const a=await create(100),b=await create(250),c=await create(251)
+ assert.equal(a.code,b.code)
+ assert.notEqual(a.code,c.code)
+ const id=a.code!
+ const detail=await work.detail('Dispatcher',id)
+ assert.equal(detail.reports.length,2)
+ const clip=detail.reports[0].clip!
+ await assert.rejects(work.media('Dev Shah',id,clip),Denied)
+ await assert.rejects(work.media('Dispatcher',c.code!,clip),Denied)
+ assert.ok(await work.media('Dispatcher',id,clip))
+ const before=await notices(db,{session:a.session})
+ assert.equal(before.unread,2)
+ assert.equal((await notices(db,{session:a.session,readThrough:before.seq})).unread,0)
+ assert.equal((await notices(db,{session:b.session})).unread,2)
+ await assert.rejects(notices(db,{session:randomUUID()}))
+ const proposal={action:'propose' as const,department:'Traffic' as const,reason:'More severe issues first',weights:{severity:100,age:0,reports:0,impact:0}}
+ assert.equal(policyInput.safeParse({...proposal,weights:{...proposal.weights,age:1}}).success,false)
+ await assert.rejects(policies(db,'Supervisor',proposal))
+ const [draft]=await policies(db,'Dispatcher',proposal)
+ const decision={action:'approve' as const,revision:draft.revision}
+ await assert.rejects(policies(db,'Dispatcher',decision))
+ await policies(db,'Supervisor',decision)
+ await assert.rejects(policies(db,'Supervisor',decision))
+ const after=await work.detail('Supervisor',id)
+ assert.equal(after.score,40)
+ assert.equal(after.snapshot.revision,draft.revision)
+ assert.ok(after.history.some(s=>s.revision===0))
+ await ownData(db,{session:a.session,action:'withdraw'})
+ const [request]=await reviewPrivacy(db,{action:'list'})
+ await reviewPrivacy(db,{action:'redact',id:String(request.id),reason:'Confirmed withdrawal'})
+ assert.equal((await work.detail('Dispatcher',id)).reports.filter(r=>r.description==='[withdrawn]').length,1)
+ assert.equal((await ownData(db,{session:a.session,action:'status'}) as {state:string}).state,'Redacted')
+})

@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.local/
+.env*
+*.tsbuildinfo
+*.log
+*.pem
+*.key
+*.env
+*.dump
+*.dump.age
+staff.json
+apps/web/next-env.d.ts

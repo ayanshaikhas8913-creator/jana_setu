@@ -1,0 +1,80 @@
+'use client'
+import {useState,useEffect} from 'react'
+import type {Tracking} from '../../../../packages/contracts/intake'
+import type {Timeline} from '../../../../packages/contracts/work'
+import {preview} from '../photo'
+import {date,post} from '../client'
+
+export default function Track(){
+ const [data,setData]=useState<Tracking>()
+ const [historyData,setTimeline]=useState<Timeline>()
+ const [error,setError]=useState('')
+ const [link,setLink]=useState('')
+ const [sessions,setSessions]=useState<string[]>([])
+ const [index,setIndex]=useState<number|null>(null)
+ const [comment,setComment]=useState('')
+ const [photo,setPhoto]=useState<string>()
+ const [disputing,setDisputing]=useState(false)
+ const [busy,setBusy]=useState(false)
+ const [refresh,reload]=useState(0)
+ const [copy,setCopy]=useState('Copy tracking link')
+ useEffect(()=>{
+   const token=location.hash.slice(1)||sessionStorage.getItem('tracking')
+   if(!token){setError('Open a tracking link from your receipt.');return}
+   let active=true
+   const ids:string[]=JSON.parse(localStorage.getItem('reporters:'+token)||'[]')
+   if(index===null){
+     setIndex(Math.max(0,ids.indexOf(sessionStorage.getItem('activeReporter')||'')))
+     sessionStorage.removeItem('activeReporter')
+     return
+   }
+   setTimeline(undefined)
+   setError('')
+   Promise.all([post<Tracking>('tracking/resolve',{token}),post<Timeline>('tracking/timeline',{token,session:ids[index]})])
+    .then(([result,timeline])=>{
+      if(!active)return
+      history.replaceState(null,'',location.pathname)
+      sessionStorage.setItem('tracking',token)
+      setLink(location.href+'#'+token)
+      if(ids[index])post('citizen/inbox',{session:ids[index],readThrough:timeline.events.length}).catch(()=>setError('Unable to mark updates as read.'))
+      setData(result)
+      setSessions(ids)
+      setTimeline(timeline)
+    }).catch(()=>{if(active)setError('Unable to load this complaint. Reopen your original link.')})
+   return ()=>{active=false}
+ },[index,refresh])
+ async function vote(answer:boolean){
+   setBusy(true)
+   try{
+     await post('demo/votes',{code:data?.code,session:sessions[index??0],round:historyData?.round,answer,comment:answer?undefined:comment,photo:answer?undefined:photo})
+     setDisputing(false);setPhoto(undefined);setComment('');reload(x=>x+1)
+   }catch{setError('Unable to confirm. Refresh to check the latest status.')}
+   finally{setBusy(false)}
+ }
+ return <><section><small>PUBLIC TRACKING</small><h1>Complaint <br/>status<span>.</span></h1>
+   <p>This link works on this computer. Feedback requires a report saved in this browser.</p>
+   {sessions.length>1&&<label>Local demo reporter <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
+   {historyData?.canVote&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button>{!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>No, report a problem</button>:<>
+      <label>What still needs work? (optional)<textarea maxLength={600} value={comment} onChange={e=>setComment(e.target.value)}/></label>
+      <label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
+        const file=e.target.files?.[0]
+        setPhoto(undefined)
+        if(!file)return
+        setBusy(true)
+        try{setPhoto(await preview(file))}catch{setError('Choose another image or continue without it.')}finally{setBusy(false)}
+      }}/></label>
+      <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button></>}</>}
+   {historyData?.voted&&<p>Feedback recorded for this repair attempt.</p>}
+ </section>
+ <article><div className="bar">{data?.code||'Tracking'}</div><div className="body">
+   {error&&<p role="alert">{error}</p>}
+   {data?<><small>{data.ward}</small><h2>{data.state} · {data.category}</h2>
+     <p>Department <strong>{data.department}</strong></p>
+     <p>Due <strong>{date(data.due_at)}</strong></p>
+     {historyData?.events.map((event,i)=><p key={i}><strong>{event.kind}</strong>{date(event.at)}</p>)}
+     <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopy('Copied')}catch{setCopy('Copy unavailable')}}}>{copy}</button>
+   </>:!error&&<p>Checking link…</p>}
+   <button className="sample" onClick={()=>reload(x=>x+1)}>Refresh status</button>
+   <a className="reset" href="/">New complaint</a>
+ </div></article></>
+}
