@@ -24,6 +24,7 @@ export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(val
      setCoverage('ready')
    }).catch(()=>{if(map.current===view)setCoverage('missing')})
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+     referrerPolicy:'origin',
      maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
    }).on('tileerror',()=>setFailed(true)).addTo(view)
    view.on('click',({latlng})=>onSelect(latlng.lat.toFixed(6)+','+latlng.wrap().lng.toFixed(6)))
