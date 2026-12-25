@@ -1,14 +1,28 @@
 import {useEffect,useRef,useState} from 'react'
 import L from 'leaflet'
+import {post} from './client'
 import 'leaflet/dist/leaflet.css'
 
 export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(value:string)=>void}){
  const container=useRef<HTMLDivElement>(null)
  const map=useRef<L.Map|null>(null)
  const [failed,setFailed]=useState(false)
+ const [coverage,setCoverage]=useState<'loading'|'ready'|'missing'>('loading')
+ const bounds=useRef<L.LatLngBounds|null>(null)
  useEffect(()=>{
-   const view=L.map(container.current!).setView([22.96,76.05],13)
+   const view=L.map(container.current!,{preferCanvas:true}).setView([22.96,76.05],13)
    map.current=view
+   let moved=false
+   view.on('movestart click',()=>{moved=true})
+   post<{geometry:GeoJSON.Geometry}[]>('wards',{}).then(rows=>{
+     if(map.current!==view)return
+     const layer=L.geoJSON(rows.map(r=>r.geometry),{interactive:false,style:{color:'#067565',weight:2,fillOpacity:0.12}}).addTo(view)
+     const area=layer.getBounds()
+     if(!area.isValid())return setCoverage('missing')
+     bounds.current=area
+     if(!moved)view.fitBounds(area,{padding:[14,14],animate:false})
+     setCoverage('ready')
+   }).catch(()=>{if(map.current===view)setCoverage('missing')})
    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
      maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
    }).on('tileerror',()=>setFailed(true)).addTo(view)
@@ -22,13 +36,16 @@ export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(val
    const parts=coords.split(',')
    const [lat,lng]=parts.map(Number)
    if(!view||parts.length!==2||parts.some(s=>!s.trim())||!(Math.abs(lat)<=85&&Math.abs(lng)<=180))return
-   view.panTo([lat,lng],{animate:false})
-   const marker=L.circleMarker([lat,lng],{radius:8,color:'#065f56',fillOpacity:0.8}).addTo(view)
+   if(!view.getBounds().contains([lat,lng]))view.panTo([lat,lng],{animate:false})
+   const marker=L.marker([lat,lng],{interactive:false,keyboard:false,icon:L.divIcon({
+     className:'issue-marker',iconSize:[22,22],iconAnchor:[11,11]
+   })}).addTo(view)
    return ()=>{marker.remove()}
  },[coords])
- return <section>
-   <p>Tap the issue location, then select Find ward.</p>
-   <div ref={container} aria-label="Issue location map" style={{height:280,isolation:'isolate'}}/>
+ return <div>
+   <p>{coverage==='ready'?'Tap inside the shaded area, then select Find ward.':coverage==='loading'?'Loading ward boundaries…':'Ward boundaries unavailable. Tap a point to check it.'}</p>
+   <div ref={container} aria-label="Issue location map" style={{height:320,isolation:'isolate'}}/>
+   {coverage==='ready'&&<button type="button" onClick={()=>map.current?.fitBounds(bounds.current!,{padding:[14,14]})}>Show supported area</button>}
    {failed&&<small role="status">Some map tiles could not load. Enter coordinates above.</small>}
- </section>
+ </div>
 }

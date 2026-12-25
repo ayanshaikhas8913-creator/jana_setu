@@ -144,6 +144,11 @@ async function main(){
     speech(@Body() body:unknown){
       return validated(speechInput,body,data=>transcribe(store.db,data,voiceKey()))
     }
+    @Post('wards') @HttpCode(200)
+    async wards(){
+      if(!process.env.DATABASE_URL)return []
+      return (await store.db.query('SELECT ST_AsGeoJSON(boundary)::json AS geometry FROM wards')).rows
+    }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
     overview(){return readOverview()}
     @Post('staff/audit') @HttpCode(200) @Header('Cache-Control','no-store')
