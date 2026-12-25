@@ -5,6 +5,7 @@ import type {Request,Response as HttpResponse,NextFunction} from 'express'
 import {identity,identityConfig,staffSessions} from './identity'
 import {supabaseStaff,staffToken} from './supabase-auth'
 import {limits} from './limits'
+import {cityOverview} from './overview'
 import {ownRequest,ownData,reviewRequest,reviewPrivacy} from './privacy'
 import {captureInput,issueCapture} from './capture'
 import {speechInput,transcribe,voiceKey} from './speech'
@@ -28,6 +29,7 @@ async function main(){
   const hosted=process.env.JANASETU_MODE==='hosted'
   if(hosted&&(!process.env.DATABASE_URL||!process.env.REDIS_URL||!process.env.CITY_ID))throw Error('Hosted mode requires PostgreSQL, a city and Redis')
   const store=await openStore('.local/postgres',process.env.DATABASE_URL)
+  const readOverview=cityOverview(store.db)
   const provider=z.enum(['supabase','oidc','local']).default(hosted?'oidc':'local').parse(process.env.STAFF_AUTH)
   if(hosted&&provider==='local')throw Error('Hosted access requires an identity provider')
   const cloud=provider==='supabase'
@@ -143,12 +145,7 @@ async function main(){
       return validated(speechInput,body,data=>transcribe(store.db,data,voiceKey()))
     }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
-    async overview(){
-      return (await store.db.query(`SELECT department,ward,count(*)::int total,sum(reporters)::int reports,
-        count(*) FILTER(WHERE state='Resolved')::int resolved,
-        count(*) FILTER(WHERE state<>'Resolved' AND due_at<now())::int overdue,
-        count(previous_code)::int repeat FROM cases GROUP BY department,ward ORDER BY department,ward`)).rows
-    }
+    overview(){return readOverview()}
     @Post('staff/audit') @HttpCode(200) @Header('Cache-Control','no-store')
     async audit(@Headers('cookie') raw:string){
       if(await current(raw)!=='Supervisor')throw new ForbiddenException()
