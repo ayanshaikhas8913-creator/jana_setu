@@ -75,3 +75,5 @@ Qualitative design review only. Likelihood and impact are estimates before mitig
 The project owner authorized continuing JanaSetu implementation without repeated implementation sign-offs. Defer provider credentials, including WhatsApp, until the final integration stage. Keep the local build usable with synthetic data. This update does not establish live-pilot readiness.
 
 D19 · Local authentication. Until Keycloak is connected, use randomly generated test accounts, server-side expiring sessions and explicit role and ownership checks. Local credentials are available to the machine owner and unsuitable for live staff. Replace this adapter before deployment.
+
+D20 · Hosted media scanning. Hosted uploads require a configured ClamAV endpoint and a clean response. Missing configuration or scanner failure blocks the upload. The hosted Compose configuration supplies a private scanner service with persisted signatures and a health check dependency. Windows cloud development can continue using Defender. The container setup requires staging verification and host capacity before deployment.

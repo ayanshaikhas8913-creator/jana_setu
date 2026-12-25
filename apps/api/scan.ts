@@ -26,6 +26,7 @@ async function defender(bytes:Buffer){
 
 // ClamAV INSTREAM uses length-prefixed chunks and a zero-length terminator.
 export async function scan(bytes:Buffer,endpoint=process.env.CLAMD_URL){
+ if(!endpoint&&process.env.JANASETU_MODE==='hosted')throw new ServiceUnavailableException('Hosted uploads require ClamAV')
  if(!endpoint&&process.env.MEDIA_SCANNER==='defender')return defender(bytes)
  if(!endpoint)return
  const {hostname,port}=new URL(endpoint)

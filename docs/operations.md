@@ -20,6 +20,10 @@ Hosted deployments default to OIDC. With Supabase staff access, replace the OIDC
 
 On an English-language Windows development machine, set `MEDIA_SCANNER=defender` in `.local/cloud.env` to scan each upload with Microsoft Defender. The API uses a unique temporary file per upload, removes it after scanning and rejects uploads without a clean result. A configured `CLAMD_URL` takes precedence. Use ClamAV for the Linux deployment.
 
+Hosted mode rejects media when `CLAMD_URL` is missing, even if the local Defender option is set. The hosted Compose file connects the API to a private ClamAV service and waits for its image health check before starting the API. Port 3310 is reachable only within the Compose network. If the scanner stops responding, uploads return 503 and can be retried after recovery.
+
+The scanner has a 4 GiB memory limit and persists signatures in the `signatures` volume. The first start downloads signatures and can take several minutes. Allow memory for the API and web server in addition to the scanner. This configuration needs staging verification and sufficient host capacity before launch. See the [official ClamAV Docker guide](https://docs.clamav.net/manual/Installing/Docker.html) for image and memory requirements. Local cloud development continues to use Defender without this container.
+
 Use a private Supabase bucket named `complaint-media` with a 5 MiB object limit. Configure the API with SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, MEDIA_EMAIL and MEDIA_PASSWORD. Use a dedicated account without a staff role. Restrict storage.objects policies to its authenticated UUID, this bucket and the CITY_ID folder. Keep worker credentials out of browser settings. Omit both media credentials for inline development storage.
 
 New attachments enter media_assets and the jobs queue in the same database transaction. The worker clears pending bytes after upload. The staff API authorizes reads before retrieving private files and checking their digest. Existing inline attachments remain readable. Redaction blocks access immediately and queues deletion of resident objects. Monitor failed media jobs and retry them from the supervisor desk.

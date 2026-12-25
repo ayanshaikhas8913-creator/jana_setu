@@ -5,7 +5,30 @@ import {scan} from '../apps/api/scan'
 import {InvalidInput} from '../packages/modules/intake'
 import {ServiceUnavailableException} from '@nestjs/common'
 
+test('hosted uploads cannot bypass scanning, including with the local Defender option',async t=>{
+ const saved={JANASETU_MODE:process.env.JANASETU_MODE,MEDIA_SCANNER:process.env.MEDIA_SCANNER}
+ t.after(()=>{
+   for(const [key,value] of Object.entries(saved)){
+     if(value===undefined)delete process.env[key]
+     else process.env[key]=value
+   }
+ })
+ delete process.env.JANASETU_MODE
+ delete process.env.MEDIA_SCANNER
+ await scan(Buffer.from('abc'),'')
+ process.env.JANASETU_MODE='hosted'
+ await assert.rejects(()=>scan(Buffer.from('abc'),''),ServiceUnavailableException)
+ process.env.MEDIA_SCANNER='defender'
+ await assert.rejects(()=>scan(Buffer.from('abc'),''),ServiceUnavailableException)
+})
+
 test('ClamAV framing, detection and unavailable scanner',async t=>{
+ const previousMode=process.env.JANASETU_MODE
+ process.env.JANASETU_MODE='hosted'
+ t.after(()=>{
+   if(previousMode===undefined)delete process.env.JANASETU_MODE
+   else process.env.JANASETU_MODE=previousMode
+ })
  const responses=['stream: OK','stream: sample FOUND','stream: ERROR','']
  const server=createServer(socket=>{
    let data=Buffer.alloc(0)
