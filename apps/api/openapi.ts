@@ -1,6 +1,7 @@
 import {writeFileSync} from 'node:fs'
 import {z} from 'zod'
 import {credentials} from './auth'
+import {staffToken} from './supabase-auth'
 import {command} from './store'
 import {change,feedback,staff,timeline} from './work'
 import {notification,policyInput} from './operations'
@@ -27,6 +28,7 @@ endpoint('health','Database health')
 endpoint('auth/start','Start OIDC flow')
 endpoint('auth/callback','Exchange OIDC code with PKCE, state and nonce validation')
 endpoint('auth/login','Local staff login',credentials)
+endpoint('auth/supabase','Exchange a verified staff MFA token for a session',staffToken)
 endpoint('auth/me','Session and sign-in mode',empty)
 endpoint('auth/logout','Revoke session',empty)
 endpoint('capabilities','Configured integrations',empty)

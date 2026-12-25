@@ -11,7 +11,9 @@ import {recommendation} from '../../../../packages/modules/advice'
 import {MapPin} from '../pin'
 import {ClipInput,Player} from '../clip'
 import {preview} from '../photo'
+import {CloudLogin,type CloudConfig} from './cloud-login'
 export default function Desk(){
+ const [cloud,setCloud]=useState<CloudConfig>()
  const [sso,setSSO]=useState(false)
  const [actor,setActor]=useState<Role|null>()
  const [role,setRole]=useState<Role>('Dispatcher')
@@ -20,7 +22,7 @@ export default function Desk(){
  useEffect(()=>{
    const expire=()=>{setActor(null);setError('Session expired. Sign in again.')}
    window.addEventListener('staff-expired',expire)
-   post<{role:Role|null,sso:boolean}>('auth/me',{}).then(r=>{setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Local API unavailable.')})
+   post<{role:Role|null,sso:boolean,supabase?:CloudConfig}>('auth/me',{}).then(r=>{setCloud(r.supabase);setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Local API unavailable.')})
    return ()=>window.removeEventListener('staff-expired',expire)
  },[])
  async function logout(){
@@ -28,6 +30,7 @@ export default function Desk(){
    catch{setError('Sign out failed. Retry when the API is available.')}
  }
  if(actor===undefined)return <p>Checking staff access…</p>
+ if(!actor&&cloud)return <CloudLogin config={cloud} onLogin={setActor}/>
  if(!actor&&sso)return <section><h1>Staff access</h1><a className="button" href="/v1/auth/start">Sign in with government account</a></section>
  if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/></div>
  return <><section><small>MUNICIPAL OPERATIONS</small><h1>Staff sign in<span>.</span></h1>

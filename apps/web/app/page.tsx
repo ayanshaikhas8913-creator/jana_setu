@@ -1,5 +1,7 @@
 'use client'
 import {MapPin,type Point} from './pin'
+import dynamic from 'next/dynamic'
+const StreetMap=dynamic(()=>import('./street-map'),{ssr:false})
 import {ClipInput} from './clip'
 import {preview} from './photo'
 import {post} from './client'
@@ -12,6 +14,7 @@ const initial:Reply={step:'consent',version:0}
 export default function Home(){
   const [mode,setMode]=useState({spatial:false,hosted:false,speech:false})
   const [coords,setCoords]=useState('')
+  const [showMap,setShowMap]=useState(false)
   useEffect(()=>{post<typeof mode>('capabilities',{}).then(setMode).catch(()=>setWarning('Local service unavailable.'))},[])
   const [english,setEnglish]=useState(false)
   const [reply,setReply]=useState(initial)
@@ -95,6 +98,8 @@ export default function Home(){
       {category&&<p>Category <strong>{category}</strong></p>}
       {place&&<p>Location <strong>{place}</strong></p>}</div>
       {step==='locate'&&mode.spatial&&<><label>Issue coordinates<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
+       <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Close map':'Choose on OpenStreetMap'}</button>
+       {showMap?<StreetMap coords={coords} onSelect={setCoords}/>:<small>Opening the map shares the displayed area with OpenStreetMap. You can also type coordinates.</small>}
        <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>Find ward</button>
        <button disabled={busy} onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.'))}>Use current location</button></>}
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}

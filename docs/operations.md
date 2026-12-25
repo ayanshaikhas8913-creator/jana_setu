@@ -1,5 +1,19 @@
 # JanaSetu deployment and operations
 
+## Cloud development on localhost
+
+Use Node 24 and `npm run dev:cloud`. The API reads `.local/cloud.env` and the web server listens on http://127.0.0.1:3000. Use a dedicated test project with synthetic data. The default development login uses local staff passcodes. The database and Redis are remote.
+
+Set `CITY_ID`, `DATABASE_URL` (restricted city login), `DB_CA_PATH` (Supabase CA certificate) and `REDIS_URL` (TLS). Apply the database migrations and import a test ward first. The cloud smoke test, `node tests/smoke.mjs --cloud`, uses local passcodes and expects a ward covering 22.96,76.05. It creates a persistent synthetic report and signs test staff in and out.
+
+### Staff access with Supabase
+
+Provision named staff through Supabase Auth. Assign each person a unique slot from `packages/contracts/work.ts` in administrator-controlled app metadata. Set `janasetu_city` to the deployment's CITY_ID and `janasetu_role` to the exact slot name. The application ignores user-editable metadata.
+
+Set `SUPABASE_URL` to the project's HTTPS origin without a trailing slash, `SUPABASE_PUBLISHABLE_KEY` to its publishable key and `STAFF_AUTH=supabase`. Restart the API. Staff sign in at /desk with email and password, enroll an authenticator and enter its six-digit code. Only a verified TOTP factor and an aal2 session qualify for the application cookie. The cookie expires after eight hours or fifteen minutes of inactivity. Revoke outstanding access_sessions for a subject when changing their assignment. Sign-out ends the application session.
+
+Hosted deployments default to OIDC. With Supabase staff access, replace the OIDC setup step below with the Supabase settings above. Configure PUBLIC_ORIGIN for the web client in both modes.
+
 ## Local workflow
 
 Use Node 24. Install locked dependencies with npm ci, run npm run check, npm test, npm run build and npm start. The web server listens on 127.0.0.1:3105 and the API on 4310. Stop other instances before opening the same PGlite directory. The local mode is for synthetic data. The account file and database are private to the machine. Never publish .local or any .env files.

@@ -1,11 +1,14 @@
 import {BufferSource,Input,MP3,MP4,OGG,WAVE,WEBM} from 'mediabunny'
 import {z} from 'zod'
+import {scan} from './scan'
 import {InvalidInput} from '../../packages/modules/intake'
 
 export const clip=z.string().max(4000000).min(32).base64()
 export async function validateClip(value?:string){
  if(!value)return
- const input=new Input({source:new BufferSource(Buffer.from(value,'base64')),formats:[WEBM,MP4,WAVE,OGG,MP3]})
+ const bytes=Buffer.from(value,'base64')
+ await scan(bytes)
+ const input=new Input({source:new BufferSource(bytes),formats:[WEBM,MP4,WAVE,OGG,MP3]})
  try{
    const format=await input.getFormat()
    const tracks=await input.getTracks()

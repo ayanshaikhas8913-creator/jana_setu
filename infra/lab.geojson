@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":"sample","name":"Demo ward","population":5000,"routes":{"Roads":"Public Works"}},"geometry":{"type":"Polygon","coordinates":[[[76,22.9],[76.1,22.9],[76.1,23],[76,23],[76,22.9]]]}}]}

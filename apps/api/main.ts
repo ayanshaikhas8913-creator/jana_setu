@@ -1,7 +1,8 @@
 import 'reflect-metadata'
 import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
 import type {Request,Response as HttpResponse,NextFunction} from 'express'
-import {identity,identityConfig} from './identity'
+import {identity,identityConfig,staffSessions} from './identity'
+import {supabaseStaff,staffToken} from './supabase-auth'
 import {limits} from './limits'
 import {ownRequest,ownData,reviewRequest,reviewPrivacy} from './privacy'
 import {captureInput,issueCapture} from './capture'
@@ -26,8 +27,14 @@ async function main(){
   const hosted=process.env.JANASETU_MODE==='hosted'
   if(hosted&&(!process.env.DATABASE_URL||!process.env.REDIS_URL||!process.env.CITY_ID))throw Error('Hosted mode requires PostgreSQL, a city and Redis')
   const store=await openStore('.local/postgres',process.env.DATABASE_URL)
-  const sso=hosted?await identity(store.db,identityConfig.parse(process.env)):null
-  const auth=sso?null:sessions(localAccounts('.local/staff.json'))
+  const provider=z.enum(['supabase','oidc','local']).default(hosted?'oidc':'local').parse(process.env.STAFF_AUTH)
+  if(hosted&&provider==='local')throw Error('Hosted access requires an identity provider')
+  const cloud=provider==='supabase'
+    ?supabaseStaff(z.url().startsWith('https://').parse(process.env.SUPABASE_URL),
+      z.string().startsWith('sb_publishable_').parse(process.env.SUPABASE_PUBLISHABLE_KEY),
+      z.string().min(2).parse(process.env.CITY_ID)):null
+  const sso=provider==='oidc'?await identity(store.db,identityConfig.parse(process.env)):null
+  const auth=sso||cloud?null:sessions(localAccounts('.local/staff.json'))
   const rate=await limits(process.env.REDIS_URL)
   const config=process.env.WA_SECRET?waConfig.parse(process.env):null
   const channel=config?whatsapp(store,config):null
@@ -38,7 +45,8 @@ async function main(){
   })
   type Response={setHeader:(name:string,value:string)=>void}
   function cookie(raw=''){return raw.match(/(?:^|; *)js_staff=([\w-]{32})(?:;|$)/)?.[1]??''}
-  const resolve=(raw:string)=>sso?sso.resolve(cookie(raw)):auth?.resolve(cookie(raw))
+  const session=cloud?staffSessions(store.db):sso??auth!
+  const resolve=(raw:string)=>session.resolve(cookie(raw))
   async function current(raw:string){
     const role=await resolve(raw)
     if(!role)throw new UnauthorizedException()
@@ -111,11 +119,20 @@ async function main(){
       res.setHeader('Set-Cookie','js_staff='+token+'; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=28800')
       return {role}
     }
+    @Post('auth/supabase') @HttpCode(200)
+    async exchange(@Body() body:unknown,@Res({passthrough:true}) res:HttpResponse){
+      const parsed=staffToken.safeParse(body)
+      if(!cloud||!parsed.success)throw new UnauthorizedException()
+      const {actor,subject}=await cloud.login(parsed.data.accessToken)
+      const token=await staffSessions(store.db).issue(actor,subject)
+      res.cookie('js_staff',token,{path:'/v1',secure:hosted,httpOnly:true,sameSite:'strict',maxAge:28800000})
+      return {role:actor}
+    }
     @Post('auth/me') @HttpCode(200) @Header('Cache-Control','no-store')
-    async me(@Headers('cookie') raw:string){return {role:(await resolve(raw))??null,sso:!!sso}}
+    async me(@Headers('cookie') raw:string){return {role:(await resolve(raw))??null,sso:!!sso,supabase:cloud?.config}}
     @Post('auth/logout') @HttpCode(200)
     async logout(@Headers('cookie') raw:string,@Res({passthrough:true}) res:Response){
-      if(sso)await sso.logout(cookie(raw));else auth?.logout(cookie(raw))
+      await session.logout(cookie(raw))
       res.setHeader('Set-Cookie','js_staff=; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=0')
       return {ok:true}
     }
@@ -216,7 +233,8 @@ async function main(){
     if(req.headers['x-janasetu']!=='local')return res.sendStatus(403)
     const key=hosted?req.headers['x-forwarded-for']?.toString().split(',').at(-1)?.trim():req.socket.remoteAddress
     try{
-      if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:req.path.includes('/login')?15:180))return res.sendStatus(429)
+      const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')
+      if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}
     next()
   })

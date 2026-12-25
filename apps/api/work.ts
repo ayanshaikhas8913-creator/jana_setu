@@ -32,7 +32,9 @@ export async function record(tx:Transaction,id:string,kind:string,actor:string,n
   await tx.query('INSERT INTO problem_status_events(code,seq,kind,actor,note) SELECT $1,coalesce(max(seq),0)+1,$2,$3,$4 FROM problem_status_events WHERE code=$1',[id,kind,actor,note])
 }
 async function locked(tx:Transaction,id:string){
-  const c=(await tx.query<Summary>('SELECT * FROM cases WHERE code=$1 FOR UPDATE OF cases',[id])).rows[0]
+  // Lock the mutable row before reading the joined, read-only case view.
+  await tx.query('SELECT code FROM problems WHERE code=$1 FOR UPDATE',[id])
+  const c=(await tx.query<Summary>('SELECT * FROM cases WHERE code=$1',[id])).rows[0]
   requireRule(c)
   return c
 }

@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto'
 import sharp from 'sharp'
 import {z} from 'zod'
 import {validateClip} from './media'
+import {scan} from './scan'
 import {cleanPhoto} from './photo'
 import {InvalidInput} from '../../packages/modules/intake'
 
@@ -47,6 +48,7 @@ export async function download(config:{WA_VERSION:string,WA_NUMBER_ID:string,WA_
    if(expected!==undefined&&expected!==hash.toString('hex')&&expected!==hash.toString('base64'))throw new InvalidInput()
  }
  if(kind==='image'){
+   await scan(bytes)
    try{
      const source=sharp(bytes,{limitInputPixels:20000000,failOn:'warning'})
      const {format}=await source.metadata()

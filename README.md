@@ -34,6 +34,10 @@ Open **[127.0.0.1:3000](http://127.0.0.1:3000)** once the API starts on port 431
 > [!IMPORTANT]
 > Use fictional details and sample media locally. The first launch generates private staff passcodes in `.local/staff.json` and stores the database in `.local/postgres`. Keep those files on your computer. Only one API process may open this database at a time.
 
+## Full local lab
+
+For PostgreSQL with PostGIS, Redis, Keycloak and ClamAV, follow the [local lab guide](docs/lab.md). This separate setup uses synthetic data and requires Docker Compose. The quick start above still runs without containers.
+
 ## Try a case
 
 | Step | Where to go | What to do |

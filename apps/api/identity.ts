@@ -34,6 +34,15 @@ export async function identity(db:Database,config:z.infer<typeof identityConfig>
     if(!flow)throw new UnauthorizedException()
     const tokens=await oidc.authorizationCodeGrant(provider,callback,{expectedState:state,expectedNonce:flow.nonce,pkceCodeVerifier:flow.verifier,idTokenExpected:true})
     const {actor,subject}=staffClaims(tokens.claims()??{},config.CITY_ID,config.OIDC_MFA_ACR)
+    return staffSessions(db).issue(actor,subject)
+  },
+  ...staffSessions(db)
+ }
+}
+
+export function staffSessions(db:Database){
+ return {
+  async issue(actor:Role,subject:string){
     const token=randomBytes(24).toString('base64url')
     await db.query('INSERT INTO access_sessions(digest,actor,subject) VALUES($1,$2,$3)',[digest(token),actor,subject])
     return token

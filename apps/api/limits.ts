@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 export async function limits(url?:string){
- const redis=url?(await import('redis')).createClient({url,disableOfflineQueue:true,socket:{connectTimeout:3000,reconnectStrategy:false}}):null
+ const redis=url?(await import('redis')).createClient({url,disableOfflineQueue:true,socket:{connectTimeout:3000}}):null
  redis?.on('error',()=>console.error('Rate limiter unavailable'))
  await redis?.connect()
  const local=new Map<string,number>()

@@ -2,6 +2,12 @@
   "name": "janasetu",
   "private": true,
   "scripts": {
+    "dev:cloud": "concurrently -k \"node --env-file=.local/cloud.env --import tsx apps/api/main.ts\" \"npm run web\"",
+    "lab:init": "node infra/lab.mjs",
+    "lab:up": "npm run lab:init && docker compose --env-file .local/lab/services.env -f infra/local.yaml up -d --build --wait && node --env-file=.local/lab/migration.env --import tsx apps/api/migrate.ts && node --env-file=.local/lab/migration.env --import tsx apps/api/import-wards.ts infra/lab.geojson",
+    "lab:down": "docker compose --env-file .local/lab/services.env -f infra/local.yaml down",
+    "lab:check": "node --env-file=.local/lab/api.env --import tsx infra/check-lab.ts",
+    "lab:start": "npm run lab:check && concurrently -k \"node --env-file=.local/lab/api.env --import tsx apps/api/main.ts\" \"next dev apps/web -H 127.0.0.1 --experimental-https --experimental-https-key .local/lab/tls/key.pem --experimental-https-cert .local/lab/tls/cert.pem\"",
     "start": "concurrently -k \"npm run api\" \"next start apps/web -H 127.0.0.1 -p 3105\"",
     "api:spec": "tsx apps/api/openapi.ts",
     "db:migrate": "tsx apps/api/migrate.ts",
@@ -18,8 +24,10 @@
     "@nestjs/common": "11",
     "@nestjs/core": "11",
     "@nestjs/platform-express": "11",
+    "@supabase/supabase-js": "^2.121.0",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
+    "leaflet": "^1.9.4",
     "mediabunny": "^1.66.8",
     "next": "15.5.31",
     "openid-client": "^6.9.1",
@@ -33,6 +41,7 @@
     "zod": "4"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/node": "24",
     "@types/react": "19",
     "@types/react-dom": "19",

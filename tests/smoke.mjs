@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const accounts=JSON.parse(readFileSync('.local/staff.json','utf8'))
 // Wait for the proxy and database instead of assuming a fixed startup delay.
-const url='http://127.0.0.1:3105'
+const cloud=process.argv.includes('--cloud')
+const url=cloud?'http://127.0.0.1:3000':'http://127.0.0.1:3105'
 const deadline=Date.now()+60000
 while(true){
  try{
@@ -33,7 +34,8 @@ await post('auth/logout',{})
 await checkQueue('Ira Sen',401)
 const session=crypto.randomUUID()
 let result={version:0}
-for(const input of ['Yes','सड़क पर गड्ढा '+session.slice(0,6),'Yes','Lake Road','Yes'])
+const point=cloud?'gps:22.96,76.05':'Lake Road'
+for(const input of ['Yes','सड़क पर गड्ढा '+session.slice(0,6),'Yes',point,'Yes'])
  result=await post('demo/messages',{session,message:crypto.randomUUID(),input,version:result.version})
 const {code,token}=result
 assert.equal((await post('citizen/inbox',{session})).code,code)
@@ -47,9 +49,10 @@ for(const [role,action] of [['Dispatcher','assign'],[officer,'start'],[officer,'
  const {version,snapshot}=await post('demo/queue',{role,code})
  assert.ok(snapshot.weights)
  if(action==='proof'){
-   const capture=await post('staff/capture',{code,version})
+   const location=cloud?{lat:22.96,lng:76.05,accuracy:10,timestamp:Date.now()}:undefined
+   const capture=await post('staff/capture',{code,version,location})
    assert.ok(capture.id)
-   assert.equal(capture.location,'Location unavailable')
+   assert.equal(capture.location,cloud?'Within 150 m':'Location unavailable')
  }
  if(role==='Supervisor')assert.ok((await post('staff/audit',{})).length)
  await post('demo/actions',{code,role,action,version,officer,note:'Synthetic repair reviewed'})
