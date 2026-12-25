@@ -77,3 +77,5 @@ The project owner authorized continuing JanaSetu implementation without repeated
 D19 · Local authentication. Until Keycloak is connected, use randomly generated test accounts, server-side expiring sessions and explicit role and ownership checks. Local credentials are available to the machine owner and unsuitable for live staff. Replace this adapter before deployment.
 
 D20 · Hosted media scanning. Hosted uploads require a configured ClamAV endpoint and a clean response. Missing configuration or scanner failure blocks the upload. The hosted Compose configuration supplies a private scanner service with persisted signatures and a health check dependency. Windows cloud development can continue using Defender. The container setup requires staging verification and host capacity before deployment.
+
+D21 · Synthetic text preview. Use a single Render Free web service in Singapore for a test deployment with synthetic data only. Next.js proxies to the local API. Uploads remain blocked without ClamAV. The service can sleep and delay jobs. Validate memory on the host. This profile cannot certify SLA timing or media workflows.

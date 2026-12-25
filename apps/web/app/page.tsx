@@ -87,7 +87,7 @@ export default function Home(){
   const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:places):step==='consent'?['Yes, start demo']:['Yes','No']
   return <>
     <section><small>CITIZEN SERVICES</small><h1>Report a <br/>local issue<span>.</span></h1>
-      <p>Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.</p>
+      <p>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'Describe a fictional problem in Hindi or English and follow the repair from your inbox.':'Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.'}</p>
       <ol>{labels.map((label,i)=><li key={label} aria-current={i===index?'step':undefined} className={i<=index?'active':''}>{label}</li>)}</ol>
       <svg viewBox="0 0 420 130" aria-hidden="true"><path fill="#c7e0d8" d="M0 99V69h34V43h27v27h31V54h36v45h168V53h28V35h29v46h19V59h26v40Z"/><circle cx="251" cy="43" r="30" fill="#ffb86b"/><g stroke="#11685e" strokeWidth="4" fill="none"><path d="M0 91H420M102 99V19M308 99V19M0 89Q61 81 102 26Q205 144 308 26Q346 79 420 89M10 106H410M61 118H190M212 118H373"/><path strokeWidth="2" d="M71 59V91M47 74V91M130 53V91M160 74V91M250 74V91M280 53V91M342 61V91M368 76V91"/></g></svg>
     </section>
@@ -108,7 +108,7 @@ export default function Home(){
       {error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
         <textarea aria-label="Describe a fictional issue" placeholder="Type a sample issue…" maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
-        <label>Optional sample photo
+        {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<><label>Optional sample photo
           <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
             const file=e.target.files?.[0]
             setWarning('');setPhoto(undefined)
@@ -118,7 +118,7 @@ export default function Home(){
           }}/>
         </label>
 
-        <ClipInput onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/>
+        <ClipInput onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/></>}
         {clip&&mode.speech&&<>
           <p>Optional · Send this audio file to Groq Whisper for transcription. Only use fictional recordings without personal details.</p>
           <button type="button" disabled={busy} onClick={speech}>Send audio to Groq for transcription</button>

@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: janasetu-preview
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run check && npm run build
+    startCommand: bash infra/render-start.sh
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_TEXT_ONLY
+        value: "1"
+      - key: JANASETU_MODE
+        value: hosted
+      - key: STAFF_AUTH
+        value: supabase
+      - key: CITY_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_CA_PEM
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false

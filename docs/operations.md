@@ -1,5 +1,24 @@
 # JanaSetu deployment and operations
 
+## Free text preview on Render
+
+In the [Render dashboard](https://dashboard.render.com/), choose New → Blueprint and connect `ayanshaikhas8913-creator/jana_setu` with the root `render.yaml` on main. Review the Free plan and Singapore region before creating the service. Use only synthetic data. This single service runs Next.js on the public port and the Nest API on loopback. The dashboard, citizen intake, tracking and text evidence share one origin.
+
+Use a dedicated migrated test city with wards, test staff and a separate Redis keyspace. Do not point another worker at a live city. Enter these six settings in the provider's private environment form.
+
+| Setting | Value |
+| --- | --- |
+| CITY_ID | Test municipality slug |
+| DATABASE_URL | Restricted city login with a reachable PostgreSQL endpoint and no SSL query options |
+| DB_CA_PEM | Full database CA certificate including its BEGIN and END lines, with real line breaks |
+| REDIS_URL | TLS Redis URL |
+| SUPABASE_URL | Test project HTTPS origin without a trailing slash |
+| SUPABASE_PUBLISHABLE_KEY | Test project publishable key |
+
+The start script derives PUBLIC_ORIGIN from the Render URL. Leave scanner, media, AI and messaging credentials unset. The preview hides attachments at build time and hosted mode rejects unscanned uploads. Keep the full Compose profile for media testing.
+
+After deployment, check /v1/health for an ok status, / for the TEXT PREVIEW label and /desk for MFA. Submit a fictional text report inside an imported ward, open its receipt and verify the queue and overview. Check memory and logs before sharing. [Free services](https://render.com/docs/free) can sleep after 15 minutes without inbound traffic, delaying jobs and deadline sweeps until wakeup. Automatic redeploys are off. Deploy reviewed commits manually.
+
 ## Cloud development on localhost
 
 Use Node 24 and `npm run dev:cloud`. The API reads `.local/cloud.env` and the web server listens on http://127.0.0.1:3000. Use a dedicated test project with synthetic data. The default development login uses local staff passcodes. The database and Redis are remote.

@@ -158,14 +158,14 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
      </>}
      {mine&&['Assigned','Reopened'].includes(c.state)&&button('start','Start work',0)}
      {mine&&c.state==='In progress'&&<>
-       <Camera item={c} disabled={busy} onPhoto={(data,id)=>{setPhoto(data);setCaptureId(id);setError('')}}/>
+       {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<><Camera item={c} disabled={busy} onPhoto={(data,id)=>{setPhoto(data);setCaptureId(id);setError('')}}/>
        <label>Gallery photo (optional)<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
          const file=e.target.files?.[0];setPhoto(undefined);setCaptureId(undefined);setError('')
          if(!file)return
          setBusy(true)
          try{setPhoto(await preview(file))}catch(err){setError((err as Error).message)}finally{setBusy(false)}
        }}/></label>
-       <ClipInput onChange={setClip} disabled={busy}/>
+       <ClipInput onChange={setClip} disabled={busy}/></>}
        {photo&&<img src={photo} alt="Repair preview"/>}
        {button('proof','Submit evidence · 10+ characters',10)}
        {!c.extension_reason&&button('extend','Request '+c.extension_hours+' more hours')}

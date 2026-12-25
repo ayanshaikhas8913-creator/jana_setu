@@ -56,13 +56,13 @@ export default function Track(){
    {sessions.length>1&&<label>Local demo reporter <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
    {historyData?.canVote&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button>{!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>No, report a problem</button>:<>
       <label>What still needs work? (optional)<textarea maxLength={600} value={comment} onChange={e=>setComment(e.target.value)}/></label>
-      <label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
+      {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
         const file=e.target.files?.[0]
         setPhoto(undefined)
         if(!file)return
         setBusy(true)
         try{setPhoto(await preview(file))}catch{setError('Choose another image or continue without it.')}finally{setBusy(false)}
-      }}/></label>
+      }}/></label>}
       <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button></>}</>}
    {historyData?.voted&&<p>Feedback recorded for this repair attempt.</p>}
  </section>
