@@ -48,3 +48,4 @@ jobs:
           CITY_ID=second npm run db:migrate
           npm run db:wards -- tests/wards.geojson
           node_modules/.bin/tsx tests/postgres.integration.ts
+          node_modules/.bin/tsx tests/indore.postgis.ts

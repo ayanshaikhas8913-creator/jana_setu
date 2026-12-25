@@ -10,7 +10,7 @@ export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(val
  const [coverage,setCoverage]=useState<'loading'|'ready'|'missing'>('loading')
  const bounds=useRef<L.LatLngBounds|null>(null)
  useEffect(()=>{
-   const view=L.map(container.current!,{preferCanvas:true}).setView([22.96,76.05],13)
+   const view=L.map(container.current!,{preferCanvas:true}).setView([22.711572,75.824463],13)
    map.current=view
    let moved=false
    view.on('movestart click',()=>{moved=true})

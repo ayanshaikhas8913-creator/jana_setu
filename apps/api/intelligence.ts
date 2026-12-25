@@ -27,7 +27,52 @@ async function gemini(model:string,method:string,payload:unknown){
  if(!response.ok)throw Error('Model unavailable')
  return response.json()
 }
+// Stable feature order for stored vectors. Bump the model ID if the vocabulary changes.
+const profiles=[
+ 'road pothole pavement footpath asphalt',
+ 'water tap pipe pipeline supply',
+ 'garbage bin litter sanitation dumping',
+ 'streetlight lamp light street',
+ 'sewer drain sewage manhole drainage',
+ 'park garden playground fountain',
+ 'traffic signal crossing congestion',
+ 'electricity transformer power outage',
+ 'school hospital building clinic'
+]
+const aliases:Record<string,string>={
+ sadak:'road',gaddha:'pothole',gadda:'pothole',गड्ढा:'pothole',फुटपाथ:'footpath',
+ pani:'water',paani:'water',nal:'tap',पाइप:'pipe',पाइपलाइन:'pipeline',
+ kachra:'garbage',kachara:'garbage',kooda:'garbage',कूड़ा:'garbage',dustbin:'bin',
+ batti:'light',बत्ती:'light',स्ट्रीट:'street',nali:'drain',naali:'drain',nala:'drain',मैनहोल:'manhole',
+ bagicha:'garden',बगीचा:'garden',पार्क:'park',मैदान:'playground',चौराहा:'crossing',सिग्नल:'signal',
+ bijli:'electricity',ट्रांसफार्मर:'transformer',स्कूल:'school',अस्पताल:'hospital',aspatal:'hospital',
+ kharab:'broken',खराब:'broken',band:'outage',बंद:'outage',जाम:'blocked',toota:'broken'
+}
+const features=[...new Set([...profiles.join(' ').split(' '),...vocabulary])]
+function tokens(text:string){
+ return new Set(normalize(text).split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).filter(w=>features.includes(w)))
+}
+export function localCategory(text:string){
+ const words=tokens(text)
+ const scores=profiles.map((profile,i)=>{
+   const labels=profile.split(' ')
+   const hits=labels.filter(w=>words.has(w)).length
+   return {category:categories[i],score:hits/Math.sqrt(labels.length*Math.max(words.size,1))}
+ }).sort((a,b)=>b.score-a.score)
+ if(scores[0].score>=0.25&&scores[1].score===0)return scores[0].category
+}
+export function localEmbedding(text:string){
+ // Distinct addresses can otherwise look identical after filtering.
+ if(/\p{N}/u.test(text))return
+ const words=tokens(text)
+ if(words.size<2)return
+ const values=Array<number>(768).fill(0)
+ for(const w of words)values[features.indexOf(w)]=1
+ return {model:'civic-terms-v1',vector:JSON.stringify(values)}
+}
 export async function suggest(text:string){
+ const local=localCategory(text)
+ if(local)return local
  const terms=safeTerms(text)
  if(!terms||!process.env.GEMINI_MODEL)return
  const response=await gemini(process.env.GEMINI_MODEL,'generateContent',{
@@ -40,7 +85,7 @@ export async function suggest(text:string){
 export async function embedding(text:string){
  const terms=safeTerms(text)
  const model=process.env.GEMINI_EMBEDDING_MODEL
- if(!model||!terms)return
+ if(!model||!terms||!process.env.GEMINI_KEY)return localEmbedding(text)
  const raw=await gemini(model,'embedContent',{model:'models/'+model,content:{parts:[{text:terms}]},outputDimensionality:768})
  const values=z.array(z.number().finite()).length(768).parse(raw.embedding.values)
  return {model,vector:JSON.stringify(values)}

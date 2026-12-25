@@ -1,0 +1,192 @@
+{
+  "synthetic": true,
+  "sendNotifications": false,
+  "staff": [
+    {
+      "department": "Public Works",
+      "officers": [
+        "TEST-0-A",
+        "TEST-0-B"
+      ],
+      "supervisor": "SUP-0",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Water supply",
+      "officers": [
+        "TEST-1-A",
+        "TEST-1-B"
+      ],
+      "supervisor": "SUP-1",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Sanitation",
+      "officers": [
+        "TEST-2-A",
+        "TEST-2-B"
+      ],
+      "supervisor": "SUP-2",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Streetlights",
+      "officers": [
+        "TEST-3-A",
+        "TEST-3-B"
+      ],
+      "supervisor": "SUP-3",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Sewerage",
+      "officers": [
+        "TEST-4-A",
+        "TEST-4-B"
+      ],
+      "supervisor": "SUP-4",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Parks",
+      "officers": [
+        "TEST-5-A",
+        "TEST-5-B"
+      ],
+      "supervisor": "SUP-5",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Traffic",
+      "officers": [
+        "TEST-6-A",
+        "TEST-6-B"
+      ],
+      "supervisor": "SUP-6",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Electricity",
+      "officers": [
+        "TEST-7-A",
+        "TEST-7-B"
+      ],
+      "supervisor": "SUP-7",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "Public buildings",
+      "officers": [
+        "TEST-8-A",
+        "TEST-8-B"
+      ],
+      "supervisor": "SUP-8",
+      "escalateTo": "TEST-CITY-LEAD"
+    },
+    {
+      "department": "General triage",
+      "officers": [
+        "TEST-9-A",
+        "TEST-9-B"
+      ],
+      "supervisor": "SUP-9",
+      "escalateTo": "TEST-CITY-LEAD"
+    }
+  ],
+  "dispatcher": "TEST-DISPATCH",
+  "policy": {
+    "deadlineHours": 48,
+    "verificationHours": 24,
+    "reopenOnAnyNo": true,
+    "closeOnSilence": false,
+    "extensionHoursMax": 24,
+    "extensionApprover": "Independent supervisor",
+    "weakClosureEnabled": false,
+    "recurrenceAfterWeakClosureDays": 45,
+    "recurrenceRadiusMetres": 150,
+    "excludePriorTeam": true
+  },
+  "cases": [
+    {
+      "id": "TEST-1",
+      "ward": "indore-01",
+      "lat": 22.705574,
+      "lng": 75.812219,
+      "text": "सड़क पर गड्ढा है",
+      "category": "Roads",
+      "department": "Public Works"
+    },
+    {
+      "id": "TEST-4",
+      "ward": "indore-01",
+      "lat": 22.70649,
+      "lng": 75.815866,
+      "text": "Streetlight is broken",
+      "category": "Streetlights",
+      "department": "Streetlights"
+    },
+    {
+      "id": "TEST-7",
+      "ward": "indore-01",
+      "lat": 22.717476,
+      "lng": 75.818296,
+      "text": "Traffic signal is broken",
+      "category": "Traffic",
+      "department": "Traffic"
+    },
+    {
+      "id": "TEST-2",
+      "ward": "indore-02",
+      "lat": 22.708155,
+      "lng": 75.823367,
+      "text": "Water leak near the junction",
+      "category": "Water supply",
+      "department": "Water supply"
+    },
+    {
+      "id": "TEST-5",
+      "ward": "indore-02",
+      "lat": 22.711572,
+      "lng": 75.824463,
+      "text": "सीवर जाम है",
+      "category": "Sewerage",
+      "department": "Sewerage"
+    },
+    {
+      "id": "TEST-8",
+      "ward": "indore-02",
+      "lat": 22.710148,
+      "lng": 75.825924,
+      "text": "बिजली बंद है",
+      "category": "Electricity",
+      "department": "Electricity"
+    },
+    {
+      "id": "TEST-3",
+      "ward": "indore-03",
+      "lat": 22.718879,
+      "lng": 75.817593,
+      "text": "कचरा नहीं उठाया गया",
+      "category": "Sanitation",
+      "department": "Sanitation"
+    },
+    {
+      "id": "TEST-6",
+      "ward": "indore-03",
+      "lat": 22.718054,
+      "lng": 75.820368,
+      "text": "Park gate is broken",
+      "category": "Parks",
+      "department": "Parks"
+    },
+    {
+      "id": "TEST-9",
+      "ward": "indore-03",
+      "lat": 22.717228,
+      "lng": 75.822449,
+      "text": "Public building entrance needs repair",
+      "category": "Public buildings",
+      "department": "Public buildings"
+    }
+  ]
+}

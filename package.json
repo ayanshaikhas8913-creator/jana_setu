@@ -4,7 +4,7 @@
   "scripts": {
     "dev:cloud": "concurrently -k \"node --env-file=.local/cloud.env --import tsx apps/api/main.ts\" \"npm run web\"",
     "lab:init": "node infra/lab.mjs",
-    "lab:up": "npm run lab:init && docker compose --env-file .local/lab/services.env -f infra/local.yaml up -d --build --wait && node --env-file=.local/lab/migration.env --import tsx apps/api/migrate.ts && node --env-file=.local/lab/migration.env --import tsx apps/api/import-wards.ts infra/lab.geojson",
+    "lab:up": "npm run lab:init && docker compose --env-file .local/lab/services.env -f infra/local.yaml up -d --build --wait && node --env-file=.local/lab/migration.env --import tsx apps/api/migrate.ts && node --env-file=.local/lab/migration.env --import tsx apps/api/import-wards.ts data/indore-pilot/wards.geojson",
     "lab:down": "docker compose --env-file .local/lab/services.env -f infra/local.yaml down",
     "lab:check": "node --env-file=.local/lab/api.env --import tsx infra/check-lab.ts",
     "lab:start": "npm run lab:check && concurrently -k \"node --env-file=.local/lab/api.env --import tsx apps/api/main.ts\" \"next dev apps/web -H 127.0.0.1 --experimental-https --experimental-https-key .local/lab/tls/key.pem --experimental-https-cert .local/lab/tls/cert.pem\"",

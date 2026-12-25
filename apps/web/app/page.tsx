@@ -6,7 +6,7 @@ import {ClipInput} from './clip'
 import {preview} from './photo'
 import {post} from './client'
 import {useState,useRef,useEffect} from 'react'
-import {categories,places,type Reply} from '../../../packages/contracts/intake'
+import {categories,indoreWards,type Reply} from '../../../packages/contracts/intake'
 
 const sample='सड़क पर बड़ा गड्ढा है'
 const labels=['Consent','Issue','Location','Receipt']
@@ -84,7 +84,7 @@ export default function Home(){
     }catch{setError('Message not confirmed. Retry the same message.')}
     finally{setBusy(false)}
   }
-  const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:places):step==='consent'?['Yes, start demo']:['Yes','No']
+  const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:indoreWards):step==='consent'?['Yes, start demo']:['Yes','No']
   return <>
     <section><small>CITIZEN SERVICES</small><h1>Report a <br/>local issue<span>.</span></h1>
       <p>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'Describe a fictional problem in Hindi or English and follow the repair from your inbox.':'Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.'}</p>
@@ -97,6 +97,7 @@ export default function Home(){
       <div aria-live="polite"><h2 lang={english?'en':'hi'}>{english?translated:prompt}</h2>
       {category&&<p>Category <strong>{category}</strong></p>}
       {place&&<p>Location <strong>{place}</strong></p>}</div>
+      {step==='locate'&&!mode.spatial&&<p>Indore · Madhya Pradesh</p>}
       {step==='locate'&&mode.spatial&&<><label>Issue coordinates<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
        <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Close map':'Choose on OpenStreetMap'}</button>
        {showMap?<StreetMap coords={coords} onSelect={setCoords}/>:<small>Opening the map shares the displayed area with OpenStreetMap. You can also type coordinates.</small>}

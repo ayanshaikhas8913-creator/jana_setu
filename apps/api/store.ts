@@ -1,6 +1,6 @@
 import {serviceRule} from './management'
 import {stage} from './assets'
-import {embedding,normalize,suggest} from './intelligence'
+import {embedding,localEmbedding,normalize,suggest} from './intelligence'
 import {clip,validateClip} from './media'
 import {snapshot} from './operations'
 import {image,cleanPhoto} from './photo'
@@ -8,7 +8,7 @@ import {workflow,record} from './work'
 import {database} from './database'
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
-import {places,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
+import {places,indoreWards,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
 import {advance,InvalidInput} from '../../packages/modules/intake'
 
 export const command=z.object({session:z.uuid(),message:z.uuid(),version:z.number().int().nonnegative(),photo:image.optional(),clip:clip.optional(),pin:z.object({x:z.number().int().min(0).max(1000),y:z.number().int().min(0).max(600)}).strict().optional(),input:z.string().trim().min(1).max(500)}).strict()
@@ -29,7 +29,8 @@ export async function openStore(path?:string,connection?:string){
       const mime=await validateClip(c.clip)
       const previous=(await db.query<{draft:Draft}>('SELECT draft FROM intake_sessions WHERE id=$1 AND version=$2',[c.session,c.version])).rows[0]?.draft
       const proposal=previous?.step==='describe'?await suggest(c.input).catch(()=>undefined):undefined
-      const vector=previous?.step==='location'&&previous.description?await embedding(previous.description).catch(()=>undefined):undefined
+      const description=previous?.step==='location'&&/^(yes|हाँ|हां)$/i.test(c.input)?previous.description:undefined
+      const vector=description?await embedding(description).catch(()=>localEmbedding(description)):undefined
       const result=await db.transaction(async tx=>{
         if(connection)await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[c.session])
         const prior=(await tx.query<{request_digest:string,response:Reply}>('SELECT * FROM inbox WHERE message_id=$1',[c.message])).rows[0]
@@ -103,7 +104,7 @@ export async function openStore(path?:string,connection?:string){
           }else{
           const department=gps?(gps.department||'General triage'):category==='Other'?'General triage':category==='Roads'?'Public Works':category!
           const rule=await serviceRule(tx,department)
-          await tx.query("INSERT INTO problems(code,report_id,token_digest,ward,department,due_at,extension_hours) VALUES ($1,$2,$3,$4,$5,now()+make_interval(hours=>$6),$7)",[reply.code,report,hash(token),gps?.ward??('Ward 0'+(places.findIndex(p=>p===place)+1)),department,rule.hours,rule.extension])
+          await tx.query("INSERT INTO problems(code,report_id,token_digest,ward,department,due_at,extension_hours) VALUES ($1,$2,$3,$4,$5,now()+make_interval(hours=>$6),$7)",[reply.code,report,hash(token),gps?.ward??indoreWards.find(name=>name===place)??('Ward 0'+(places.findIndex(p=>p===place)+1)),department,rule.hours,rule.extension])
           await tx.query("INSERT INTO problem_status_events(code,seq,kind) VALUES ($1,1,'Registered')",[reply.code])
           if(match){
             await tx.query('UPDATE problems SET previous_code=$2,excluded=$3 WHERE code=$1',[reply.code,match.code,match.owner_name])

@@ -42,7 +42,7 @@ For PostgreSQL with PostGIS, Redis, Keycloak and ClamAV, follow the [local lab g
 
 | Step | Where to go | What to do |
 | --- | --- | --- |
-| 1 | [Report](http://127.0.0.1:3000/) | Enter **सड़क पर बड़ा गड्ढा है** or **There is a pothole in the road**. Confirm Roads and Central Market. Keep the receipt. |
+| 1 | [Report](http://127.0.0.1:3000/) | Enter **सड़क पर बड़ा गड्ढा है** or **There is a pothole in the road**. Confirm Roads and Sirpur. Keep the receipt. |
 | 2 | [Staff desk](http://127.0.0.1:3000/desk) | Sign in as Dispatcher with the generated passcode. Find the reference and assign an available officer. |
 | 3 | Field officer | Sign out, sign in as the assigned officer, start work and submit repair notes with optional evidence. |
 | 4 | Supervisor | Review the repair. Request more work or send it to residents for confirmation. |
@@ -108,7 +108,7 @@ The smoke test creates a synthetic case and signs in as test staff. It invalidat
 | --- | --- | --- |
 | Citizen intake | Browser conversation | Signed WhatsApp Cloud API webhooks and media |
 | Location | Fictional landmarks and pins | PostgreSQL, PostGIS and imported municipal boundaries |
-| Matching | Normalized text and location checks | Optional Gemini embeddings, pgvector and trigram similarity |
+| Matching | Normalized text, offline civic term vectors and location checks | Optional Gemini embeddings, pgvector and trigram similarity |
 | Speech | Original audio for manual review | Optional Groq Whisper transcription with consent |
 | Staff access | Generated local accounts | OIDC with city, role and MFA claim checks |
 | Processing | PostgreSQL-backed job queue | Redis rate limiting and a worker with retries |

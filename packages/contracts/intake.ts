@@ -1,5 +1,6 @@
 export const categories = ['Roads','Water supply','Sanitation','Streetlights','Sewerage','Parks','Traffic','Electricity','Public buildings','Other'] as const
-export const places = ['Central Market','Lake Road','Station Square'] as const
+export const indoreWards = ['Sirpur','Chandan Nagar','Kalani Nagar'] as const
+export const places = ['Central Market','Lake Road','Station Square',...indoreWards] as const
 export type Draft = {
   step:'consent'|'describe'|'select'|'category'|'locate'|'location'|'done'
   category?:typeof categories[number]
