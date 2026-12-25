@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {withdrawMedia} from './assets'
 import {ForbiddenException,ConflictException} from '@nestjs/common'
 import type {Database} from './database'
 
@@ -25,6 +26,7 @@ export function reviewPrivacy(db:Database,c:z.infer<typeof reviewRequest>){
      const req=(await tx.query<{report_id:string}>("UPDATE privacy_requests SET state=$1,reason=$2,closed=now() WHERE id=$3 AND state IN ('Pending','On hold') RETURNING report_id",[c.action==='hold'?'On hold':'Redacted',c.reason,c.id])).rows[0]
      if(!req)throw new ConflictException()
      if(c.action==='redact'){
+       await withdrawMedia(tx,req.report_id)
        await tx.query("UPDATE reports SET description='[withdrawn]',photo=null,pin_x=null,pin_y=null WHERE id=$1",[req.report_id])
        if(process.env.DATABASE_URL)await tx.query('UPDATE reports SET point=null WHERE id=$1',[req.report_id])
        await tx.query("UPDATE search_features SET normalized='',embedding=null WHERE report_id=$1",[req.report_id])

@@ -1,6 +1,7 @@
 import {useCapture,locationLabel} from './capture'
 import {eligible} from './management'
 import {enqueue} from './jobs'
+import {stage,readAsset,checksum} from './assets'
 import {randomUUID} from 'node:crypto'
 import {clip,validateClip} from './media'
 import {departments,type Snapshot} from '../../packages/contracts/operations'
@@ -54,11 +55,12 @@ export function workflow(db:PGlite){
     },
     async media(role:Role,code:string,id:string){
       return db.transaction(async tx=>{
-        const result=await tx.query(`SELECT a.mime,a.content FROM clips a LEFT JOIN memberships m ON m.report_id=a.report_id
+        const result=await tx.query<{mime:string,content:string}>(`SELECT a.mime,a.content FROM clips a LEFT JOIN memberships m ON m.report_id=a.report_id
           JOIN problems p ON p.code=coalesce(a.code,m.code) WHERE p.code=$1 AND a.id=$2 AND ($3::boolean OR p.owner_name=$4)`,[code,id,manager(role),role])
         requireRule(result.rows.length)
         await tx.query('INSERT INTO audit_reads(code,actor) VALUES ($1,$2)',[code,role])
-        return result.rows[0]
+        const clip=result.rows[0]
+        return {mime:clip.mime,content:await readAsset(tx,clip.content)}
       })
     },
     async list(role:Role){
@@ -76,6 +78,9 @@ export function workflow(db:PGlite){
         await tx.query('INSERT INTO audit_reads(code,actor) VALUES ($1,$2)',[id,role])
         const history=(await tx.query<Snapshot>('SELECT revision,weights,parts,score,at FROM snapshots WHERE code=$1 ORDER BY id DESC',[id])).rows
         const feedback=(await tx.query<Detail['feedback'][number]>('SELECT round,comment,photo FROM votes WHERE code=$1 AND NOT answer ORDER BY round DESC',[id])).rows
+        for(const row of [...reports,...proof,...feedback]){
+          if(row.photo)row.photo=await readAsset(tx,row.photo)
+        }
         const choices=role==='Dispatcher'?await eligible(tx,id,c.department,c.excluded):[]
         const {extension_hours}=(await tx.query<{extension_hours:number}>('SELECT extension_hours FROM problems WHERE code=$1',[id])).rows[0]
         return {...ranked(c),choices,extension_hours,events,proof,reports,history,feedback}
@@ -116,12 +121,12 @@ export function workflow(db:PGlite){
             break
           case 'proof':
             requireRule(mine&&c.state==='In progress'&&note.length>=10)
-            if(photo)requireRule(!(await tx.query('SELECT 1 FROM evidence WHERE code=$1 AND photo=$2',[id,photo])).rows.length)
+            if(photo)requireRule(!(await tx.query("SELECT 1 FROM evidence WHERE code=$1 AND (photo=$2 OR photo LIKE $3)",[id,photo,'asset:%:'+checksum(photo)])).rows.length)
             c.round++
             if(input.captureId)requireRule(photo)
             const distance=input.captureId?await useCapture(tx,input.captureId,role,id,c.version):null
-            await tx.query('INSERT INTO evidence(code,round,notes,photo,capture_id,distance_m,captured_at) VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $5::uuid IS NOT NULL THEN now() END)',[id,c.round,note,photo??null,input.captureId??null,distance])
-            if(mime)await tx.query('INSERT INTO clips(id,code,round,mime,content) VALUES($1,$2,$3,$4,$5)',[randomUUID(),id,c.round,mime,input.clip])
+            await tx.query('INSERT INTO evidence(code,round,notes,photo,capture_id,distance_m,captured_at) VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $5::uuid IS NOT NULL THEN now() END)',[id,c.round,note,photo?await stage(tx,photo):null,input.captureId??null,distance])
+            if(mime)await tx.query('INSERT INTO clips(id,code,round,mime,content) VALUES($1,$2,$3,$4,$5)',[randomUUID(),id,c.round,mime,await stage(tx,input.clip!,mime)])
             await enqueue(tx,'assess','proof:'+id+':'+c.round,{code:id,round:c.round})
             kind=c.state='Evidence review'
             break
@@ -170,7 +175,7 @@ export function workflow(db:PGlite){
       return db.transaction(async tx=>{
         const c=await locked(tx,v.code)
         if(c.state!=='Awaiting citizen'||c.round!==v.round)throw new Stale()
-        const result=await tx.query('INSERT INTO votes(code,round,report_id,answer,comment,photo) SELECT m.code,$2,r.id,$4,$5,$6 FROM memberships m JOIN reports r ON r.id=m.report_id WHERE m.code=$1 AND r.session_id=$3 ON CONFLICT DO NOTHING RETURNING report_id',[v.code,v.round,v.session,v.answer,v.comment??'',photo??null])
+        const result=await tx.query('INSERT INTO votes(code,round,report_id,answer,comment,photo) SELECT m.code,$2,r.id,$4,$5,$6 FROM memberships m JOIN reports r ON r.id=m.report_id WHERE m.code=$1 AND r.session_id=$3 ON CONFLICT DO NOTHING RETURNING report_id',[v.code,v.round,v.session,v.answer,v.comment??'',photo?await stage(tx,photo):null])
         requireRule(result.rows.length)
         const count=(await tx.query<{n:number}>('SELECT count(*)::int n FROM votes WHERE code=$1 AND round=$2',[v.code,v.round])).rows[0].n
         const state=!v.answer?'Reopened':count===c.reporters?'Resolved':'Awaiting citizen'

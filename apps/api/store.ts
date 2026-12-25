@@ -1,4 +1,5 @@
 import {serviceRule} from './management'
+import {stage} from './assets'
 import {embedding,normalize,suggest} from './intelligence'
 import {clip,validateClip} from './media'
 import {snapshot} from './operations'
@@ -93,10 +94,10 @@ export async function openStore(path?:string,connection?:string){
           }
           await tx.query('INSERT INTO reports(id,session_id,description,category,location,consent_version,category_confirmed,location_confirmed) VALUES ($1,$2,$3,$4,$5,$6,$7,true)',[report,c.session,draft.description,category,place,draft.consent,draft.confirmed])
           await tx.query('INSERT INTO search_features(report_id,normalized,model,embedding) VALUES($1,$2,$3,$4::vector)',[report,normalized,vector?.model??null,vector?.vector??null])
-          if(mime)await tx.query('INSERT INTO clips(id,report_id,mime,content) VALUES($1,$2,$3,$4)',[randomUUID(),report,mime,c.clip])
+          if(mime)await tx.query('INSERT INTO clips(id,report_id,mime,content) VALUES($1,$2,$3,$4)',[randomUUID(),report,mime,await stage(tx,c.clip!,mime)])
           if(gps)await tx.query('UPDATE reports SET point=ST_SetSRID(ST_Point($1,$2),4326)::geography WHERE id=$3',[gps.lng,gps.lat,report])
           if(c.pin&&!gps)await tx.query('UPDATE reports SET pin_x=$1,pin_y=$2 WHERE id=$3',[c.pin.x,c.pin.y,report])
-          if(photo)await tx.query('UPDATE reports SET photo=$1 WHERE id=$2',[photo,report])
+          if(photo)await tx.query('UPDATE reports SET photo=$1 WHERE id=$2',[await stage(tx,photo),report])
           if(duplicate){
             await record(tx,reply.code,'Report linked','System')
           }else{

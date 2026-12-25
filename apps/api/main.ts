@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {syncAsset} from './assets'
 import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
 import type {Request,Response as HttpResponse,NextFunction} from 'express'
 import {identity,identityConfig,staffSessions} from './identity'
@@ -39,6 +40,7 @@ async function main(){
   const config=process.env.WA_SECRET?waConfig.parse(process.env):null
   const channel=config?whatsapp(store,config):null
   startWorker(store.db,async job=>{
+    if(job.kind==='media')return syncAsset(store.db,job)
     if(job.kind==='assess')return assess(store.db,job)
     if(channel)return channel.handle(job)
     if(job.kind!=='notify')throw Error('Channel offline')

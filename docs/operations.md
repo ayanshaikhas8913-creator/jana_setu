@@ -16,6 +16,12 @@ Hosted deployments default to OIDC. With Supabase staff access, replace the OIDC
 
 ## Local workflow
 
+### Private media
+
+Use a private Supabase bucket named `complaint-media` with a 5 MiB object limit. Configure the API with SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, MEDIA_EMAIL and MEDIA_PASSWORD. Use a dedicated account without a staff role. Restrict storage.objects policies to its authenticated UUID, this bucket and the CITY_ID folder. Keep worker credentials out of browser settings. Omit both media credentials for inline development storage.
+
+New attachments enter media_assets and the jobs queue in the same database transaction. The worker clears pending bytes after upload. The staff API authorizes reads before retrieving private files and checking their digest. Existing inline attachments remain readable. Redaction blocks access immediately and queues deletion of resident objects. Monitor failed media jobs and retry them from the supervisor desk. The API continues to require a configured ClamAV service for live scanning.
+
 Use Node 24. Install locked dependencies with npm ci, run npm run check, npm test, npm run build and npm start. The web server listens on 127.0.0.1:3105 and the API on 4310. Stop other instances before opening the same PGlite directory. The local mode is for synthetic data. The account file and database are private to the machine. Never publish .local or any .env files.
 
 ## Speech

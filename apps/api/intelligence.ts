@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import sharp from 'sharp'
+import {readAsset} from './assets'
 import {categories} from '../../packages/contracts/intake'
 import type {Database} from './database'
 import type {Job} from './jobs'
@@ -55,7 +56,7 @@ export async function assess(db:Database,job:Job){
  if(!row)throw Error('Missing evidence')
  let verdict='Inconclusive',reason='Staff review required. Missing before or after photo.'
  if(row.before&&row.after){
-   const a=await fingerprint(row.before),b=await fingerprint(row.after)
+   const [a,b]=await Promise.all([row.before,row.after].map(async value=>fingerprint(await readAsset(db,value))))
    const distance=a.filter((bit,i)=>bit!==b[i]).length
    if(distance<=3){verdict='Review required';reason='Photos appear nearly identical. Verify the repair independently.'}
    else reason='Photos differ. A visual change alone cannot verify the repair.'

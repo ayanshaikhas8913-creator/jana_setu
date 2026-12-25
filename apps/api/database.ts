@@ -21,8 +21,12 @@ export function poolFor(url:string){
  const dest=new URL(url)
  if([...dest.searchParams.keys()].some(k=>k.startsWith('ssl')))throw Error('Set DB_CA_PATH instead of connection-string SSL options')
  const local=['localhost','127.0.0.1','[::1]'].includes(dest.hostname)
- return new Pool({connectionString:url,max:8,connectionTimeoutMillis:5000,idleTimeoutMillis:30000,statement_timeout:20000,
+ const pool=new Pool({connectionString:url,max:8,connectionTimeoutMillis:5000,idleTimeoutMillis:30000,statement_timeout:20000,
    ssl:local&&!process.env.DB_CA_PATH?false:{rejectUnauthorized:true,ca:process.env.DB_CA_PATH?readFileSync(process.env.DB_CA_PATH,'utf8'):undefined}})
+ // An idle socket or a checked-out client can disconnect between queries.
+ pool.on('error',()=>console.error('Database pool lost an idle connection'))
+ pool.on('connect',client=>client.on('error',()=>console.error('Database connection interrupted')))
+ return pool
 }
 export async function database(path?:string,connection?:string):Promise<Database>{
  if(!connection){
@@ -41,6 +45,7 @@ export async function database(path?:string,connection?:string):Promise<Database
  }
  async function transaction<T>(run:(tx:Query)=>Promise<T>){
    const client=await pool.connect()
+   let discard=false
    try{
      await client.query('BEGIN')
      await client.query('SET LOCAL search_path TO '+schema+',public')
@@ -50,8 +55,10 @@ export async function database(path?:string,connection?:string):Promise<Database
      }})
      await client.query('COMMIT')
      return result
-   }catch(e){await client.query('ROLLBACK');throw e}
-   finally{client.release()}
+   }catch(e){
+     try{await client.query('ROLLBACK')}catch{discard=true}
+     throw e
+   }finally{client.release(discard)}
  }
  return {transaction,query:<T>(sql:string,args?:unknown[])=>transaction(tx=>tx.query<T>(sql,args)),
     exec:sql=>transaction(tx=>tx.query(sql)),close:()=>pool.end()}
