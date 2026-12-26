@@ -336,7 +336,7 @@
     },
     "/v1/capabilities": {
       "post": {
-        "summary": "Configured integrations",
+        "summary": "Configured integrations including media mode (disabled, demo, private or cloudmersive). For cloudmersive, disclose external scanning and send X-Media-Scan=cloudmersive with attachments.",
         "security": [],
         "parameters": [
           {

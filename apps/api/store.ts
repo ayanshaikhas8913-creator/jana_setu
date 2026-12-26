@@ -20,14 +20,27 @@ export async function openStore(path?:string,connection?:string){
     const missing=await tx.query<{code:string}>('SELECT code FROM problems p WHERE NOT EXISTS(SELECT 1 FROM snapshots s WHERE s.code=p.code)')
     for(const {code} of missing.rows)await snapshot(tx,code)
   })
+  async function receipt(result:Reply){
+      if(result.step!=='done')return result
+      const primary=await db.query<{session_id:string}>('SELECT session_id FROM problems JOIN reports ON reports.id=report_id WHERE code=$1',[result.code])
+      return {...result,token:hash('tracking:'+primary.rows[0].session_id)}
+  }
   return {
     db,work:workflow(db,!!connection),
     async send(c:z.infer<typeof command>,channelSender?:string):Promise<Reply>{
       const digest=hash(JSON.stringify(c))
       const token=hash('tracking:'+c.session)
+      const previous=(await db.query<{draft:Draft}>('SELECT draft FROM intake_sessions WHERE id=$1 AND version=$2',[c.session,c.version])).rows[0]?.draft
+      if(c.photo||c.clip){
+        const prior=(await db.query<{request_digest:string,response:Reply}>('SELECT request_digest,response FROM inbox WHERE message_id=$1',[c.message])).rows[0]
+        if(prior){
+          if(prior.request_digest!==digest)throw new Conflict()
+          return receipt(prior.response)
+        }
+        if(previous?.step!=='location'||advance(previous,c.input).step!=='done')throw new InvalidInput()
+      }
       const photo=await cleanPhoto(c.photo)
       const mime=await validateClip(c.clip)
-      const previous=(await db.query<{draft:Draft}>('SELECT draft FROM intake_sessions WHERE id=$1 AND version=$2',[c.session,c.version])).rows[0]?.draft
       const proposal=previous?.step==='describe'?await suggest(c.input).catch(()=>undefined):undefined
       const description=previous?.step==='location'&&/^(yes|हाँ|हां)$/i.test(c.input)?previous.description:undefined
       const vector=description?await embedding(description).catch(()=>localEmbedding(description)):undefined
@@ -118,9 +131,7 @@ export async function openStore(path?:string,connection?:string){
         await tx.query('INSERT INTO inbox VALUES ($1,$2,$3)',[c.message,digest,JSON.stringify(reply)])
         return reply
       })
-      if(result.step!=='done')return result
-      const primary=await db.query<{session_id:string}>('SELECT session_id FROM problems JOIN reports ON reports.id=report_id WHERE code=$1',[result.code])
-      return {...result,token:hash('tracking:'+primary.rows[0].session_id)}
+      return receipt(result)
     },
     async track(token:string){
       return (await db.query<Tracking>('SELECT code,category,ward,department,state,registered_at,due_at FROM problems JOIN reports ON reports.id=report_id WHERE token_digest=$1',[hash(token)])).rows[0]

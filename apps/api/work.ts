@@ -91,6 +91,10 @@ export function workflow(db:PGlite,spatial=false){
       })
     },
     async change(input:z.infer<typeof change>){
+      if(input.photo||input.clip){
+        requireRule(input.action==='proof'&&input.note.length>=10)
+        requireRule((await db.query("SELECT 1 FROM cases WHERE code=$1 AND owner_name=$2 AND state='In progress' AND version=$3",[input.code,input.role,input.version])).rows.length)
+      }
       const photo=await cleanPhoto(input.photo)
       const mime=await validateClip(input.clip)
       return db.transaction(async tx=>{
@@ -182,6 +186,12 @@ export function workflow(db:PGlite,spatial=false){
       })
     },
     async vote(v:z.infer<typeof feedback>){
+      if(v.photo){
+        requireRule(!v.answer)
+        requireRule((await db.query(`SELECT 1 FROM memberships m JOIN reports r ON r.id=m.report_id JOIN problems p ON p.code=m.code
+          WHERE m.code=$1 AND r.session_id=$2 AND p.round=$3 AND p.state IN ('Awaiting citizen','Resolved')
+          AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=r.id)`,[v.code,v.session,v.round])).rows.length)
+      }
       const photo=await cleanPhoto(v.photo)
       return db.transaction(async tx=>{
         const c=await locked(tx,v.code)

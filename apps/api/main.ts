@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {mediaMode} from './scan'
 import {syncAsset} from './assets'
 import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
 import type {Request,Response as HttpResponse,NextFunction} from 'express'
@@ -74,7 +75,7 @@ async function main(){
   @Controller('v1')
   class IntakeController {
     @Post('capabilities') @HttpCode(200)
-    capabilities(){return {speech:!!voiceKey(),spatial:!!process.env.DATABASE_URL,hosted}}
+    capabilities(){return {media:mediaMode(),speech:!!voiceKey()&&mediaMode()!=='disabled',spatial:!!process.env.DATABASE_URL,hosted}}
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}
     @Get('auth/start')
@@ -238,6 +239,10 @@ async function main(){
     if(req.headers['x-janasetu']!=='local')return res.sendStatus(403)
     const key=hosted?req.headers['x-forwarded-for']?.toString().split(',').at(-1)?.trim():req.socket.remoteAddress
     try{
+      if(req.body?.photo||req.body?.clip){
+        if(mediaMode()==='cloudmersive'&&req.headers['x-media-scan']!=='cloudmersive')return res.sendStatus(403)
+        if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
+      }
       const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')
       if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}

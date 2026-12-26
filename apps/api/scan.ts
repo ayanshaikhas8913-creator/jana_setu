@@ -24,9 +24,36 @@ async function defender(bytes:Buffer){
  }
 }
 
+export function mediaMode(){
+ if(process.env.CLAMD_URL)return 'private'
+ if(process.env.MEDIA_SCANNER==='cloudmersive')return process.env.CLOUDMERSIVE_API_KEY?.trim()?'cloudmersive':'disabled'
+ if(process.env.JANASETU_MODE==='hosted')return 'disabled'
+ return process.env.MEDIA_SCANNER==='defender'?'private':'demo'
+}
+
+async function managedScan(bytes:Buffer,request:typeof fetch){
+ const form=new FormData()
+ form.append('inputFile',new Blob([Uint8Array.from(bytes)]),'upload.bin')
+ try{
+   const response=await request('https://api.cloudmersive.com/virus/scan/file',{
+     method:'POST',headers:{Apikey:process.env.CLOUDMERSIVE_API_KEY!.trim()},body:form,
+     redirect:'error',signal:AbortSignal.timeout(15000)
+   })
+   if(response.status!==200)throw Error()
+   const result=await response.json()
+   if(result.CleanResult===false)throw new InvalidInput()
+   if(result.CleanResult!==true||result.FoundViruses!=null&&
+      (!Array.isArray(result.FoundViruses)||result.FoundViruses.length))throw Error()
+ }catch(error){
+   if(error instanceof InvalidInput)throw error
+   throw new ServiceUnavailableException('Upload scanner unavailable')
+ }
+}
+
 // ClamAV INSTREAM uses length-prefixed chunks and a zero-length terminator.
-export async function scan(bytes:Buffer,endpoint=process.env.CLAMD_URL){
- if(!endpoint&&process.env.JANASETU_MODE==='hosted')throw new ServiceUnavailableException('Hosted uploads require ClamAV')
+export async function scan(bytes:Buffer,endpoint=process.env.CLAMD_URL,request=fetch){
+ if(!endpoint&&mediaMode()==='cloudmersive')return managedScan(bytes,request)
+ if(!endpoint&&(process.env.JANASETU_MODE==='hosted'||process.env.MEDIA_SCANNER==='cloudmersive'))throw new ServiceUnavailableException('Upload scanner unavailable')
  if(!endpoint&&process.env.MEDIA_SCANNER==='defender')return defender(bytes)
  if(!endpoint)return
  const {hostname,port}=new URL(endpoint)

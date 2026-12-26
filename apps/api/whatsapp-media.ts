@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import sharp from 'sharp'
 import {z} from 'zod'
 import {validateClip} from './media'
-import {scan} from './scan'
+import {mediaMode,scan} from './scan'
 import {cleanPhoto} from './photo'
 import {InvalidInput} from '../../packages/modules/intake'
 
@@ -29,6 +29,8 @@ async function readFile(response:Response,size:number){
 }
 
 export async function download(config:{WA_VERSION:string,WA_NUMBER_ID:string,WA_TOKEN:string},media:z.infer<typeof attachment>,kind:'image'|'audio'|'video',request:typeof fetch){
+ // WhatsApp has no consent step for an external malware processor.
+ if(mediaMode()==='cloudmersive')throw new InvalidInput()
  const get=async(url:string)=>{
    const res=await request(url,{headers:{Authorization:'Bearer '+config.WA_TOKEN},redirect:'error',signal:AbortSignal.timeout(15000)})
    if([400,404,410].includes(res.status))throw new InvalidInput()

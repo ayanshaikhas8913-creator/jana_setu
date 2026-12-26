@@ -1,16 +1,31 @@
 'use client'
-import {useState} from 'react'
-import {post} from './client'
+import {useState,useEffect} from 'react'
+import {post,type MediaMode} from './client'
 
-export function ClipInput({onChange,disabled}:{onChange:(clip?:string)=>void,disabled:boolean}){
+export function useMediaMode(){
+ const [mode,setMode]=useState<MediaMode>('disabled')
+ useEffect(()=>{post<{media:MediaMode}>('capabilities',{}).then(data=>setMode(data.media||'disabled')).catch(()=>{})},[])
+ return mode
+}
+
+export function MediaNotice({mode}:{mode:MediaMode}){
+ if(mode==='cloudmersive')return <p>Submitting a file sends it to Cloudmersive for malware scanning. Use fictional samples only. Leave files out to skip this transfer.</p>
+ if(mode==='demo')return <p>Local demo without malware scanning. Use trusted sample files only.</p>
+ return null
+}
+
+export function ClipInput({onChange,disabled,onBusy}:{onChange:(clip?:string)=>void,disabled:boolean,onBusy:(value:boolean)=>void}){
  const [status,setStatus]=useState('')
- return <label>Voice note or video · up to 3 MB and 60 seconds
+ return <><label>Voice note or video · up to 3 MB and 60 seconds
   <input type="file" accept=".mp3,.wav,.ogg,.webm,.mp4,.m4a" disabled={disabled} onChange={e=>{
     const file=e.target.files?.[0]
+    e.target.value=''
     onChange()
     if(!file){setStatus('');return}
     if(file.size>3000000||file.size<32){setStatus('Choose a smaller valid clip.');return}
     const reader=new FileReader()
+    onBusy(true)
+    reader.onloadend=()=>onBusy(false)
     setStatus('Reading…')
     reader.onload=()=>{onChange(String(reader.result).split(',')[1]);setStatus('Attached for staff review.')}
     reader.onerror=()=>setStatus('Could not load clip.')
@@ -18,6 +33,8 @@ export function ClipInput({onChange,disabled}:{onChange:(clip?:string)=>void,dis
   }}/>
   <span role="status">{status}</span>
  </label>
+ {status==='Attached for staff review.'&&<button type="button" className="sample" disabled={disabled} onClick={()=>{onChange();setStatus('')}}>Remove recording</button>}
+ </>
 }
 export function Player({id,code}:{id:string,code:string}){
  const [src,setSrc]=useState('')

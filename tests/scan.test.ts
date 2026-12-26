@@ -50,3 +50,29 @@ test('ClamAV framing, detection and unavailable scanner',async t=>{
  await assert.rejects(run,ServiceUnavailableException)
  await assert.rejects(run,ServiceUnavailableException)
 })
+
+test('managed scanner requires explicit configuration and an unambiguous clean response',async t=>{
+ const saved={...process.env}
+ t.after(()=>{process.env=saved})
+ process.env.JANASETU_MODE='hosted'
+ process.env.MEDIA_SCANNER='cloudmersive'
+ delete process.env.CLAMD_URL
+ delete process.env.CLOUDMERSIVE_API_KEY
+ const bytes=Buffer.from('sample')
+ await assert.rejects(scan(bytes),ServiceUnavailableException)
+ process.env.CLOUDMERSIVE_API_KEY='fixture'
+ const run=(response:Response)=>scan(bytes,undefined,async(url,init)=>{
+   assert.equal(url,'https://api.cloudmersive.com/virus/scan/file')
+   assert.equal(init?.redirect,'error')
+   assert.equal(new Headers(init?.headers).get('Apikey'),'fixture')
+   const file=(init?.body as FormData).get('inputFile') as File
+   assert.equal(file.name,'upload.bin')
+   assert.equal(await file.text(),'sample')
+   return response
+ })
+ await run(Response.json({CleanResult:true,FoundViruses:null}))
+ await assert.rejects(run(Response.json({CleanResult:false})),InvalidInput)
+ for(const response of [new Response('',{status:429}),new Response('broken'),Response.json({CleanResult:'true'}),Response.json({CleanResult:true,FoundViruses:[{}]})]){
+   await assert.rejects(run(response),ServiceUnavailableException)
+ }
+})

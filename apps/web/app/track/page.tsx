@@ -2,10 +2,12 @@
 import {useState,useEffect} from 'react'
 import type {Tracking} from '../../../../packages/contracts/intake'
 import type {Timeline} from '../../../../packages/contracts/work'
+import {MediaNotice,useMediaMode} from '../clip'
 import {preview} from '../photo'
 import {date,post} from '../client'
 
 export default function Track(){
+ const media=useMediaMode()
  const [data,setData]=useState<Tracking>()
  const [historyData,setTimeline]=useState<Timeline>()
  const [error,setError]=useState('')
@@ -46,9 +48,9 @@ export default function Track(){
  async function vote(answer:boolean){
    setBusy(true)
    try{
-     await post('demo/votes',{code:data?.code,session:sessions[index??0],round:historyData?.round,answer,comment:answer?undefined:comment,photo:answer?undefined:photo})
+     await post('demo/votes',{code:data?.code,session:sessions[index??0],round:historyData?.round,answer,comment:answer?undefined:comment,photo:answer?undefined:photo},!answer&&photo?media:undefined)
      setTimeline(undefined);setDisputing(false);setPhoto(undefined);setComment('');reload(x=>x+1)
-   }catch{setError('Unable to confirm. Refresh to check the latest status.')}
+   }catch(e){setError(photo?(e as Error).message:'Unable to confirm. Refresh to check the latest status.')}
    finally{setBusy(false)}
  }
  return <><section><small>PUBLIC TRACKING</small><h1>Complaint <br/>status<span>.</span></h1>
@@ -62,13 +64,13 @@ export default function Track(){
    {historyData?.canVote&&!disputing&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button></>}
    {(historyData?.canVote||historyData?.canDispute)&&(!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>{historyData.canDispute?'Report a problem after confirmation':'No, report a problem'}</button>:<>
       <label>What still needs work? (optional)<textarea maxLength={600} value={comment} onChange={e=>setComment(e.target.value)}/></label>
-      {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
+      {media!=='disabled'&&<><MediaNotice mode={media}/><label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
         const file=e.target.files?.[0]
         setPhoto(undefined)
         if(!file)return
         setBusy(true)
         try{setPhoto(await preview(file))}catch{setError('Choose another image or continue without it.')}finally{setBusy(false)}
-      }}/></label>}
+      }}/></label>{photo&&<button className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button>}</>}
       <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button>
       <button className="sample" disabled={busy} onClick={()=>{setDisputing(false);setComment('');setPhoto(undefined)}}>Cancel</button></>)}
    {historyData?.voted&&<p>Feedback recorded for this repair attempt.</p>}

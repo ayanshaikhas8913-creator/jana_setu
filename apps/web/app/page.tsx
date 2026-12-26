@@ -2,9 +2,9 @@
 import {MapPin,type Point} from './pin'
 import dynamic from 'next/dynamic'
 const StreetMap=dynamic(()=>import('./street-map'),{ssr:false})
-import {ClipInput} from './clip'
+import {ClipInput,MediaNotice} from './clip'
 import {preview} from './photo'
-import {post} from './client'
+import {mediaHeaders,post,type MediaMode} from './client'
 import {useState,useRef,useEffect} from 'react'
 import {categories,indoreWards,type Reply} from '../../../packages/contracts/intake'
 
@@ -12,7 +12,7 @@ const sample='सड़क पर बड़ा गड्ढा है'
 const labels=['Consent','Issue','Location','Receipt']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
-  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false})
+  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false,media:'disabled' as MediaMode})
   const [coords,setCoords]=useState('')
   const [showMap,setShowMap]=useState(false)
   const [service,setService]=useState<'loading'|'ready'|'offline'>('loading')
@@ -28,6 +28,7 @@ export default function Home(){
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [pin,setPin]=useState<Point>()
+  const [mediaOnly,setMediaOnly]=useState(false)
   const [clip,setClip]=useState<string>()
   const [photo,setPhoto]=useState<string>()
   const [warning,setWarning]=useState('')
@@ -50,7 +51,7 @@ export default function Home(){
     if(!clip||busy)return
     setBusy(true);setWarning('')
     try{
-      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip,consent:true})
+      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip,consent:true},mode.media)
       setTranscript(result.text)
     }catch{setWarning('Transcription unavailable. You can type or send the original clip for review.')}
     finally{setBusy(false)}
@@ -63,17 +64,15 @@ export default function Home(){
     setError('')
     try{
       const confirmed=step==='location'&&input==='Yes'
-      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip}:{}),session:session.current,version:reply.version})})
+      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{...mediaHeaders(mode.media),'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip}:{}),session:session.current,version:reply.version})})
       if(res.status===400&&input.startsWith('gps:')){
         pending.current=undefined
         setWarning('Choose a point inside Sirpur, Chandan Nagar or Kalani Nagar in Indore.')
         return
       }
-      if(res.status===400&&(photo||clip)){
-        setClip(undefined)
-        setPhoto(undefined)
+      if(confirmed&&(photo||clip)&&[400,413,429,503].includes(res.status)){
         pending.current=undefined
-        setWarning('Attachment rejected. Use supported media up to 60 seconds. Confirm again without attachments.')
+        setWarning(res.status===429?'Retry in a minute.':res.status===503?'Upload service unavailable. Retry later.':'Attachment rejected. Check the file type, size and duration.')
         return
       }
       if(!res.ok) throw new Error()
@@ -85,6 +84,7 @@ export default function Home(){
         localStorage.setItem(key,JSON.stringify([...new Set([...ids,session.current])]))
         sessionStorage.setItem('activeReporter',session.current)
       }catch{setWarning('This browser could not save the receipt. Keep the tracking link.')}
+      if(step==='describe')setMediaOnly(!text.trim())
       setReply(next)
       pending.current=undefined
       setText('')
@@ -111,12 +111,14 @@ export default function Home(){
        <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>Find ward</button>
        <button disabled={busy} onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.'))}>Use current location</button></>}
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
+      {step==='location'&&(photo||clip)&&<><p>{[photo&&'Photo',clip&&'Recording'].filter(Boolean).join(' + ')} ready for staff review.</p>
+        {mediaOnly?<p>This report has no written description. Start over to replace the files.</p>:<button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>Remove attachments</button>}</>}
       {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile to review repairs or request withdrawal.</p>}
       {warning&&<p role="alert">{warning}</p>}
       {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
         <textarea aria-label="Describe a fictional issue" placeholder="Type a sample issue…" maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
-        {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<><label>Optional sample photo
+        {mode.media!=='disabled'&&<><MediaNotice mode={mode.media}/><label>Optional sample photo (JPEG or PNG, up to 4 MB)
           <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
             const file=e.target.files?.[0]
             setWarning('');setPhoto(undefined)
@@ -126,14 +128,14 @@ export default function Home(){
           }}/>
         </label>
 
-        <ClipInput onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/></>}
+        <ClipInput onBusy={setBusy} onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/></>}
         {clip&&mode.speech&&<>
           <p>Optional · Send this audio file to Groq Whisper for transcription. Only use fictional recordings without personal details.</p>
           <button type="button" disabled={busy} onClick={speech}>Send audio to Groq for transcription</button>
           {transcript&&<><label>Review transcript<textarea value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
           <button type="button" disabled={busy||transcript.length>500} onClick={()=>setText(transcript)}>Use as description · {transcript.length}/500</button></>}
         </>}
-        {photo&&<img width="120" src={photo} alt="Sample complaint preview"/>}
+        {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/><button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
         <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
         <button disabled={busy||(!text.trim()&&!clip&&!photo)}>Send →</button>
       </form>:options.map(option=><button disabled={busy} key={option} onClick={()=>send(step==='consent'?'Yes':option)}>{option}</button>)}

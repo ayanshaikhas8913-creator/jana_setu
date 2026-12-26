@@ -9,7 +9,7 @@ import {Operations,describe} from './operations'
 import {departments} from '../../../../packages/contracts/operations'
 import {recommendation} from '../../../../packages/modules/advice'
 import {MapPin} from '../pin'
-import {ClipInput,Player} from '../clip'
+import {ClipInput,Player,MediaNotice,useMediaMode} from '../clip'
 import {preview} from '../photo'
 import {CloudLogin,type CloudConfig} from './cloud-login'
 export default function Desk(){
@@ -107,6 +107,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
 }
 
 function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:()=>void}){
+ const media=useMediaMode()
  const [note,setNote]=useState('')
  const [residentSummary,setResidentSummary]=useState('')
  const [severity,setSeverity]=useState(c.severity)
@@ -122,7 +123,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
  async function act(action:Action){
    setBusy(true);setError('')
    try{
-     await post('demo/actions',{role,code:c.code,version:c.version,action,note,residentSummary:action==='accept'?residentSummary:undefined,officer,severity,department:action==='route'?department:undefined,captureId:action==='proof'?captureId:undefined,clip:action==='proof'?clip:undefined,photo:action==='proof'?photo:undefined})
+     await post('demo/actions',{role,code:c.code,version:c.version,action,note,residentSummary:action==='accept'?residentSummary:undefined,officer,severity,department:action==='route'?department:undefined,captureId:action==='proof'?captureId:undefined,clip:action==='proof'?clip:undefined,photo:action==='proof'?photo:undefined},action==='proof'&&(clip||photo)?media:undefined)
      refresh()
    }catch(e){setError((e as Error).message)}
    finally{setBusy(false)}
@@ -160,15 +161,15 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
      </>}
      {mine&&['Assigned','Reopened'].includes(c.state)&&button('start','Start work',0)}
      {mine&&c.state==='In progress'&&<>
-       {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<><Camera item={c} disabled={busy} onPhoto={(data,id)=>{setPhoto(data);setCaptureId(id);setError('')}}/>
+       {media!=='disabled'&&<><MediaNotice mode={media}/><Camera item={c} disabled={busy} onPhoto={(data,id)=>{setPhoto(data);setCaptureId(id);setError('')}}/>
        <label>Gallery photo (optional)<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
          const file=e.target.files?.[0];setPhoto(undefined);setCaptureId(undefined);setError('')
          if(!file)return
          setBusy(true)
          try{setPhoto(await preview(file))}catch(err){setError((err as Error).message)}finally{setBusy(false)}
        }}/></label>
-       <ClipInput onChange={setClip} disabled={busy}/></>}
-       {photo&&<img src={photo} alt="Repair preview"/>}
+       <ClipInput onBusy={setBusy} onChange={setClip} disabled={busy}/></>}
+       {photo&&<><img src={photo} alt="Repair preview"/><button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setCaptureId(undefined)}}>Remove photo</button></>}
        {button('proof','Submit evidence · 10+ characters',10)}
        {!c.extension_reason&&button('extend','Request '+c.extension_hours+' more hours')}
      </>}

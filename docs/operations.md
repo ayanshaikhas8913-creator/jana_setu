@@ -15,7 +15,7 @@ Use a dedicated migrated test city with wards, test staff and a separate Redis k
 | SUPABASE_URL | Test project HTTPS origin without a trailing slash |
 | SUPABASE_PUBLISHABLE_KEY | Test project publishable key |
 
-The start script derives PUBLIC_ORIGIN from the Render URL. Leave scanner, media, AI and messaging credentials unset. The preview hides attachments at build time and hosted mode rejects unscanned uploads. Keep the full Compose profile for media testing.
+The start script derives PUBLIC_ORIGIN from the Render URL. Leave scanner, media, AI and messaging credentials unset. The browser checks /v1/capabilities at runtime and hides uploads when media is disabled. The preview defaults to text only.
 
 After deployment, check /v1/health for an ok status, / for the INDORE PREVIEW label and /desk for MFA. Submit a fictional text report inside an imported ward, open its receipt and verify the queue and overview. Check memory and logs before sharing. [Free services](https://render.com/docs/free) can sleep after 15 minutes without inbound traffic, delaying jobs and deadline sweeps until wakeup. Automatic redeploys are off. Deploy reviewed commits manually.
 
@@ -39,7 +39,11 @@ Hosted deployments default to OIDC. With Supabase staff access, replace the OIDC
 
 On an English-language Windows development machine, set `MEDIA_SCANNER=defender` in `.local/cloud.env` to scan each upload with Microsoft Defender. The API uses a unique temporary file per upload, removes it after scanning and rejects uploads without a clean result. A configured `CLAMD_URL` takes precedence. Use ClamAV for the Linux deployment.
 
-Hosted mode rejects media when `CLAMD_URL` is missing, even if the local Defender option is set. The hosted Compose file connects the API to a private ClamAV service and waits for its image health check before starting the API. Port 3310 is reachable only within the Compose network. If the scanner stops responding, uploads return 503 and can be retried after recovery.
+For a synthetic Render pilot without a private scanner, set MEDIA_SCANNER=cloudmersive and CLOUDMERSIVE_API_KEY in the service's private environment, then redeploy. Leave CLAMD_URL unset. Verify /v1/capabilities returns media=cloudmersive and test a fictional JPEG and a short WebM. Remove the key and redeploy to disable uploads. No scanner key belongs in a browser or repository.
+
+The [Cloudmersive file scan endpoint](https://api.cloudmersive.com/docs/virus.asp) receives each file with a generic filename before server decoding. Videos and recordings can include metadata. The web forms disclose the transfer before selection and send X-Media-Scan with value cloudmersive. WhatsApp downloads are blocked in this mode. Review provider privacy terms, regional processing and quotas before considering real data. A photo and video cost two scans. Transcription adds a separate scan. Monitor usage and storage, especially when storing attachments inline in PostgreSQL. The pilot limits each client to eight attachment requests per minute. Scanner failure or quota exhaustion blocks upload with HTTP 503. Text reporting stays available.
+
+Hosted mode rejects media without a private or explicitly configured managed scanner, even if the local Defender option is set. The hosted Compose file connects the API to a private ClamAV service and waits for its image health check before starting the API. Port 3310 is reachable only within the Compose network. If the scanner stops responding, uploads return 503 and can be retried after recovery.
 
 The scanner has a 4 GiB memory limit and persists signatures in the `signatures` volume. The first start downloads signatures and can take several minutes. Allow memory for the API and web server in addition to the scanner. This configuration needs staging verification and sufficient host capacity before launch. See the [official ClamAV Docker guide](https://docs.clamav.net/manual/Installing/Docker.html) for image and memory requirements. Local cloud development continues to use Defender without this container.
 
