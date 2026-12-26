@@ -492,7 +492,7 @@
     },
     "/v1/citizen/transcribe": {
       "post": {
-        "summary": "Opt-in Groq audio transcription",
+        "summary": "Opt-in transcription. Local mode requires 16 kHz mono 16-bit PCM WAV. Omitted provider selects Groq for legacy clients.",
         "security": [],
         "parameters": [
           {
@@ -529,6 +529,20 @@
                   "consent": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "local",
+                      "groq"
+                    ]
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "hi",
+                      "en"
+                    ]
                   }
                 },
                 "required": [

@@ -25,6 +25,19 @@ function runtime(){
  return lib
 }
 const options={local_files_only:true,dtype:'q8',session_options:{intraOpNumThreads:2,interOpNumThreads:1}}
+type Recognizer=(audio:Float32Array,settings:Record<string,unknown>)=>Promise<{text:string}>
+let whisper:Promise<Recognizer>|undefined
+let listening=false
+export async function recognize(audio:Float32Array,language?:'hi'|'en'){
+ if(listening)throw Error('Transcriber busy')
+ listening=true
+ try{
+   whisper??=runtime().pipeline('automatic-speech-recognition','Xenova/whisper-base',options) as Promise<Recognizer>
+   const model=await whisper
+   const result=await model(audio,{language,task:'transcribe',chunk_length_s:30,stride_length_s:4,max_new_tokens:160})
+   return result.text.trim()
+ }finally{listening=false}
+}
 type Extractor=(text:string[],options:{pooling:'mean',normalize:true})=>Promise<{tolist():number[][]}>
 type Vision=(image:unknown,labels:string[])=>Promise<{score:number,label:string}[]>
 let extractor:Promise<Extractor>|undefined,vision:Promise<Vision>|undefined

@@ -10,8 +10,10 @@ async function download(name,revision,vision=false){
  const meta=await fetch('https://huggingface.co/api/models/'+repo+'/revision/'+revision+'?blobs=true')
  if(!meta.ok)throw Error(repo+' metadata '+meta.status)
  const {siblings}=await meta.json()
- const files=['onnx/model_quantized.onnx','config.json','tokenizer.json','tokenizer_config.json']
- if(vision)files.push('preprocessor_config.json')
+ const speech=name==='whisper-base'
+ const files=speech?['onnx/decoder_model_merged_quantized.onnx','onnx/encoder_model_quantized.onnx','generation_config.json']:['onnx/model_quantized.onnx']
+ files.push('config.json','tokenizer.json','tokenizer_config.json')
+ if(vision||speech)files.push('preprocessor_config.json')
  for(const file of files){
    const entry=siblings.find(item=>item.rfilename===file)
    const path=root+file
@@ -35,7 +37,8 @@ async function download(name,revision,vision=false){
    console.log(name,file,entry.size)
  }
 }
-await Promise.all([
+if(process.argv.includes('--speech'))await download('whisper-base','64da57285918e20ea79ea5c88eed7197933abaa8')
+else await Promise.all([
  download('multilingual-e5-small','761b726dd34fb83930e26aab4e9ac3899aa1fa78'),
  download('clip-vit-base-patch32','6b7c523703ae26e39be4b03774966f8571c7f523',true)
 ])

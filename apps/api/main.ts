@@ -9,7 +9,7 @@ import {limits} from './limits'
 import {cityOverview} from './overview'
 import {ownRequest,ownData,reviewRequest,reviewPrivacy} from './privacy'
 import {captureInput,issueCapture} from './capture'
-import {speechInput,transcribe,voiceKey} from './speech'
+import {localSpeech,speechInput,transcribe,voiceKey} from './speech'
 import {manage,settings} from './management'
 import {assess} from './intelligence'
 import {startWorker} from './jobs'
@@ -75,7 +75,11 @@ async function main(){
   @Controller('v1')
   class IntakeController {
     @Post('capabilities') @HttpCode(200)
-    capabilities(){return {media:mediaMode(),speech:!!voiceKey()&&mediaMode()!=='disabled',spatial:!!process.env.DATABASE_URL,hosted}}
+    capabilities(){
+      const media=mediaMode()
+      const speechProvider=media==='disabled'?null:localSpeech()?'local':voiceKey()?'groq':null
+      return {media,speech:!!speechProvider,speechProvider,spatial:!!process.env.DATABASE_URL,hosted}
+    }
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}
     @Get('auth/start')
@@ -144,7 +148,7 @@ async function main(){
     }
     @Post('citizen/transcribe') @HttpCode(200)
     speech(@Body() body:unknown){
-      return validated(speechInput,body,data=>transcribe(store.db,data,voiceKey()))
+      return validated(speechInput,body,data=>transcribe(store.db,data,data.provider==='local'?'':voiceKey()))
     }
     @Post('wards') @HttpCode(200)
     async wards(){

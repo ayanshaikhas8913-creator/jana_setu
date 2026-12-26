@@ -1,5 +1,6 @@
 import {wav} from './fixture'
-import {transcribe} from '../apps/api/speech'
+import {transcribe,readVoice,speechInput} from '../apps/api/speech'
+import {voiceWav,encodeVoice} from '../apps/web/app/voice'
 import {ownData,reviewPrivacy} from '../apps/api/privacy'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,6 +9,21 @@ import {openStore} from '../apps/api/store'
 import {notices,policies,policyInput} from '../apps/api/operations'
 import {validateClip} from '../apps/api/media'
 import {Denied} from '../apps/api/work'
+
+test('browser voice format round-trips and rejects silence, malformed audio and excessive duration',async()=>{
+ const samples=Float32Array.from({length:16000},(_,i)=>Math.sin(i/10))
+ const encoded=encodeVoice(voiceWav(samples))
+ assert.equal(await validateClip(encoded),'audio/wav')
+ const bytes=Buffer.from(encoded,'base64')
+ const decoded=readVoice(bytes)
+ assert.equal(decoded.length,16000)
+ assert.ok(Math.abs(decoded[23]-samples[23])<0.0001)
+ assert.throws(()=>readVoice(bytes.subarray(0,-2)))
+ assert.throws(()=>readVoice(Buffer.from(voiceWav(new Float32Array(16000)))))
+ assert.throws(()=>voiceWav(new Float32Array(960001)))
+ bytes.writeUInt32LE(8000,24)
+ assert.throws(()=>readVoice(bytes))
+})
 
 test('private notices, media ownership, spatial boundary, two-person priority control',async t=>{
  const {work,send,db}=await openStore()
@@ -24,6 +40,10 @@ test('private notices, media ownership, spatial boundary, two-person priority co
  const voiceSession=randomUUID()
  await send({session:voiceSession,version:0,input:'Yes',message:randomUUID()})
  const payload={session:voiceSession,clip:wav(),consent:true as const}
+ assert.equal(speechInput.safeParse({...payload,consent:false}).success,false)
+ assert.equal(speechInput.safeParse({...payload,provider:'unknown'}).success,false)
+ assert.equal(speechInput.safeParse({...payload,provider:'local',language:'hi'}).success,true)
+ await assert.rejects(transcribe(db,{...payload,provider:'local'},'fake',async()=>{assert.fail('Unexpected cloud transfer')}))
  const fake:typeof fetch=async(url,opts)=>{
    assert.equal(url,'https://api.groq.com/openai/v1/audio/transcriptions')
    const form=opts?.body as FormData

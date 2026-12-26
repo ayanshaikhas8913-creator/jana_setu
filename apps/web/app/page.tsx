@@ -3,6 +3,8 @@ import {MapPin,type Point} from './pin'
 import dynamic from 'next/dynamic'
 const StreetMap=dynamic(()=>import('./street-map'),{ssr:false})
 import {ClipInput,MediaNotice} from './clip'
+import {VoiceRecorder} from './voice-recorder'
+import {decodeVoice,encodeVoice} from './voice'
 import {preview} from './photo'
 import {mediaHeaders,post,type MediaMode} from './client'
 import {useState,useRef,useEffect} from 'react'
@@ -12,7 +14,7 @@ const sample='सड़क पर बड़ा गड्ढा है'
 const labels=['Consent','Issue','Location','Receipt']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
-  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false,media:'disabled' as MediaMode})
+  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
   const [coords,setCoords]=useState('')
   const [showMap,setShowMap]=useState(false)
   const [service,setService]=useState<'loading'|'ready'|'offline'>('loading')
@@ -46,15 +48,24 @@ export default function Home(){
     done:'आपकी शिकायत दर्ज हो गई है।'
   }[step]
   const translated={consent:'May we save this fictional report for the Indore pilot?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Is this the right location?',done:'Your report is registered.'}[step]
-  const [transcript,setTranscript]=useState('')
+  const [transcript,setTranscript]=useState<string>()
+  const [recorded,setRecorded]=useState(false)
+  const [language,setLanguage]=useState('')
+  const [transcribing,setTranscribing]=useState(false)
+  function attach(value?:string,mic=false){
+    setRecorded(mic&&!!value);setClip(value);setTranscript(undefined);setWarning('')
+  }
   async function speech(){
-    if(!clip||busy)return
-    setBusy(true);setWarning('')
+    const provider=mode.speechProvider
+    if(!clip||busy||!provider)return
+    setBusy(true);setTranscribing(true);setWarning('')
     try{
-      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip,consent:true},mode.media)
+      const audio=provider==='local'&&!recorded?
+        encodeVoice(await decodeVoice(Uint8Array.from(atob(clip),c=>c.charCodeAt(0)).buffer)):clip
+      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip:audio,provider,language:language||undefined,consent:true},mode.media)
       setTranscript(result.text)
     }catch{setWarning('Transcription unavailable. You can type or send the original clip for review.')}
-    finally{setBusy(false)}
+    finally{setBusy(false);setTranscribing(false)}
   }
   async function send(input:string){
     if(busy||!input.trim())return
@@ -128,12 +139,16 @@ export default function Home(){
           }}/>
         </label>
 
-        <ClipInput onBusy={setBusy} onChange={value=>{setClip(value);setTranscript('')}} disabled={busy}/></>}
-        {clip&&mode.speech&&<>
-          <p>Optional · Send this audio file to Groq Whisper for transcription. Only use fictional recordings without personal details.</p>
-          <button type="button" disabled={busy} onClick={speech}>Send audio to Groq for transcription</button>
-          {transcript&&<><label>Review transcript<textarea value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
-          <button type="button" disabled={busy||transcript.length>500} onClick={()=>setText(transcript)}>Use as description · {transcript.length}/500</button></>}
+        {(!clip||recorded)&&<VoiceRecorder disabled={busy} onBusy={setBusy} onChange={value=>attach(value,true)}/>}
+        {!recorded&&<ClipInput onBusy={setBusy} onChange={value=>attach(value)} disabled={busy}/>}</>}
+        {clip&&mode.speechProvider&&<>
+          <p>{mode.speechProvider==='local'?'Whisper runs on the local JanaSetu server.':'Transcription sends this audio to Groq Whisper.'} Use fictional samples only. Remove the recording after applying the text to submit just the description.</p>
+          <label>Spoken language<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
+            <option value="">Detect automatically</option><option value="hi">हिन्दी</option><option value="en">English</option>
+          </select></label>
+          <button type="button" disabled={busy} onClick={speech}>{transcribing?'Transcribing…':mode.speechProvider==='local'?'Transcribe locally':'Send audio to Groq for transcription'}</button>
+          {transcript!==undefined&&<><label>Review transcript<textarea disabled={busy} value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
+          <button type="button" disabled={busy||!transcript.trim()||transcript.length>500} onClick={()=>setText(transcript.trim())}>Use as description · {transcript.length}/500</button></>}
         </>}
         {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/><button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
         <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
