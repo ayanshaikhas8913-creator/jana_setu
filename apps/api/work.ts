@@ -16,6 +16,7 @@ export const staff=z.object({role:z.enum(roles),code:code.optional()}).strict()
 export const change=z.object({
   role:z.enum(roles),code,version:z.number().int().positive(),action:z.enum(actions),
   note:z.string().trim().max(600).default(''),officer:z.enum(officers).optional(),
+  residentSummary:z.string().trim().min(10).max(400).optional(),
   severity:z.number().int().min(1).max(5).optional(),
   captureId:z.uuid().optional(),department:z.enum(departments).optional(),clip:clip.optional(),photo:image.optional()
 }).strict()
@@ -41,7 +42,7 @@ async function locked(tx:Transaction,id:string){
 }
 const fields='code,category,location,description,registered_at,ward,department,state,due_at,version,owner_name,severity,round,extension_reason,escalated,previous_code,excluded,reporters,(SELECT to_jsonb(s) FROM snapshots s WHERE s.code=cases.code ORDER BY s.id DESC LIMIT 1) AS snapshot'
 
-export function workflow(db:PGlite){
+export function workflow(db:PGlite,spatial=false){
   return {
     async sweep(){
       return db.transaction(async tx=>{
@@ -74,10 +75,13 @@ export function workflow(db:PGlite){
         const events=(await tx.query<Entry>('SELECT kind,at,actor,note FROM problem_status_events WHERE code=$1 ORDER BY seq',[id])).rows
         const proof=(await tx.query<Detail['proof'][number]>('SELECT e.round,e.notes,e.photo,e.captured_at,e.distance_m,ch.accuracy_m,a.id AS clip,s.verdict,s.reason FROM evidence e LEFT JOIN capture_challenges ch ON ch.id=e.capture_id LEFT JOIN assessments s ON s.code=e.code AND s.round=e.round LEFT JOIN clips a ON a.code=e.code AND e.round=a.round WHERE e.code=$1 ORDER BY e.round DESC',[id])).rows
         for(const p of proof)p.source=p.captured_at?'Camera · '+locationLabel(p.distance_m,p.accuracy_m):p.photo?'Gallery · location unverified':'Notes or recording'
-        const reports=(await tx.query<Detail['reports'][number]>('SELECT description,photo,pin_x,pin_y,match_reason,a.id AS clip FROM memberships m JOIN reports ON reports.id=m.report_id LEFT JOIN clips a ON a.report_id=m.report_id WHERE m.code=$1 ORDER BY registered_at',[id])).rows
+        const reports=(await tx.query<Detail['reports'][number]>(`SELECT description,photo,pin_x,pin_y,match_reason,a.id AS clip,
+          ${spatial?'ST_Y(point::geometry) AS latitude,ST_X(point::geometry) AS longitude':'NULL AS latitude,NULL AS longitude'}
+          FROM memberships m JOIN reports ON reports.id=m.report_id LEFT JOIN clips a ON a.report_id=m.report_id WHERE m.code=$1 ORDER BY registered_at`,[id])).rows
         await tx.query('INSERT INTO audit_reads(code,actor) VALUES ($1,$2)',[id,role])
         const history=(await tx.query<Snapshot>('SELECT revision,weights,parts,score,at FROM snapshots WHERE code=$1 ORDER BY id DESC',[id])).rows
-        const feedback=(await tx.query<Detail['feedback'][number]>('SELECT round,comment,photo FROM votes WHERE code=$1 AND NOT answer ORDER BY round DESC',[id])).rows
+        const feedback=(await tx.query<Detail['feedback'][number]>(`SELECT round,comment,photo FROM votes WHERE code=$1 AND NOT answer
+          UNION ALL SELECT round,comment,photo FROM repair_disputes WHERE code=$1 ORDER BY round DESC`,[id])).rows
         for(const row of [...reports,...proof,...feedback]){
           if(row.photo)row.photo=await readAsset(tx,row.photo)
         }
@@ -134,7 +138,7 @@ export function workflow(db:PGlite){
           case 'reject':
             requireRule(supervisor&&c.state==='Evidence review'&&note)
             c.state=action==='accept'?'Awaiting citizen':'In progress'
-            if(action==='accept')await tx.query("INSERT INTO reminders(code,round,due_at) VALUES($1,$2,now()+interval '24 hours')",[id,c.round])
+            if(action==='accept')await tx.query("INSERT INTO reminders(code,round,due_at,resident_summary) VALUES($1,$2,now()+interval '24 hours',$3)",[id,c.round,input.residentSummary??null])
             kind=action==='accept'?'Awaiting citizen':'Further work required'
             break
           case 'extend':
@@ -166,19 +170,39 @@ export function workflow(db:PGlite){
         const c=(await tx.query<Summary>('SELECT code,state,round FROM problems WHERE token_digest=$1',[digest])).rows[0]
         requireRule(c)
         const events=(await tx.query<Entry>('SELECT kind,at FROM problem_status_events WHERE code=$1 ORDER BY seq',[c.code])).rows
-        const member=(await tx.query<{voted:boolean}>('SELECT v.answer IS NOT NULL AS voted FROM memberships m JOIN reports r ON r.id=m.report_id LEFT JOIN votes v ON v.code=m.code AND v.report_id=r.id AND v.round=$3 WHERE m.code=$1 AND r.session_id=$2',[c.code,session??null,c.round])).rows[0]
-        return {events,round:c.round,canVote:!!member&&!member.voted&&c.state==='Awaiting citizen',voted:!!member?.voted}
+        const member=session?(await tx.query<{answer:boolean|null,summary:string|null,reminder:string|null}>(`SELECT v.answer,rm.resident_summary AS summary,rm.due_at AS reminder
+          FROM memberships m JOIN reports r ON r.id=m.report_id
+          LEFT JOIN votes v ON v.code=m.code AND v.report_id=r.id AND v.round=$3
+          LEFT JOIN reminders rm ON rm.code=m.code AND rm.round=$3
+          WHERE m.code=$1 AND r.session_id=$2 AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=r.id)`,[c.code,session,c.round])).rows[0]:undefined
+        const waiting=c.state==='Awaiting citizen'
+        return {events,round:c.round,canVote:member?.answer===null&&waiting,voted:member?.answer!=null,
+          canDispute:member?.answer===true&&(waiting||c.state==='Resolved'),
+          repair:member?.reminder&&(waiting||c.state==='Resolved')?{summary:member.summary,reminder:member.reminder}:undefined}
       })
     },
     async vote(v:z.infer<typeof feedback>){
       const photo=await cleanPhoto(v.photo)
       return db.transaction(async tx=>{
         const c=await locked(tx,v.code)
-        if(c.state!=='Awaiting citizen'||c.round!==v.round)throw new Stale()
-        const result=await tx.query('INSERT INTO votes(code,round,report_id,answer,comment,photo) SELECT m.code,$2,r.id,$4,$5,$6 FROM memberships m JOIN reports r ON r.id=m.report_id WHERE m.code=$1 AND r.session_id=$3 ON CONFLICT DO NOTHING RETURNING report_id',[v.code,v.round,v.session,v.answer,v.comment??'',photo?await stage(tx,photo):null])
-        requireRule(result.rows.length)
-        const count=(await tx.query<{n:number}>('SELECT count(*)::int n FROM votes WHERE code=$1 AND round=$2',[v.code,v.round])).rows[0].n
-        const state=!v.answer?'Reopened':count===c.reporters?'Resolved':'Awaiting citizen'
+        if(c.round!==v.round||!(c.state==='Awaiting citizen'||(c.state==='Resolved'&&!v.answer)))throw new Stale()
+        const member=(await tx.query<{id:string,answer:boolean|null}>(`SELECT r.id,prior.answer FROM memberships m JOIN reports r ON r.id=m.report_id
+          LEFT JOIN votes prior ON prior.code=m.code AND prior.report_id=r.id AND prior.round=$2
+          WHERE m.code=$1 AND r.session_id=$3 AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=r.id) FOR UPDATE OF r`,[v.code,v.round,v.session])).rows[0]
+        requireRule(member)
+        if(member.answer===true&&!v.answer){
+          await tx.query('INSERT INTO repair_disputes(code,round,report_id,comment,photo) VALUES($1,$2,$3,$4,$5)',[v.code,v.round,member.id,v.comment??'',photo?await stage(tx,photo):null])
+          await tx.query("UPDATE problems SET state='Reopened',closed_at=null,escalated=true WHERE code=$1",[v.code])
+          await record(tx,v.code,'Repair disputed after confirmation','Citizen')
+          return {state:'Reopened'}
+        }
+        requireRule(member.answer===null&&c.state==='Awaiting citizen')
+        await tx.query('INSERT INTO votes(code,round,report_id,answer,comment,photo) VALUES($1,$2,$3,$4,$5,$6)',[v.code,v.round,member.id,v.answer,v.comment??'',photo?await stage(tx,photo):null])
+        const waiting=(await tx.query(`SELECT 1 FROM memberships m WHERE m.code=$1
+          AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=m.report_id)
+          AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.code=m.code AND v.report_id=m.report_id AND v.round=$2 AND v.answer)
+          LIMIT 1`,[v.code,v.round])).rows.length
+        const state=!v.answer?'Reopened':waiting?'Awaiting citizen':'Resolved'
         await tx.query("UPDATE problems SET state=$2,closed_at=CASE WHEN $2='Resolved' THEN now() END,extension_reason=CASE WHEN $2='Resolved' THEN null ELSE extension_reason END WHERE code=$1",[v.code,state])
         await record(tx,v.code,state==='Awaiting citizen'?'Citizen confirmed':state,'Citizen')
         return {state}

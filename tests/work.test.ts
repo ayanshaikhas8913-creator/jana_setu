@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {hash,openStore} from '../apps/api/store'
 import {Denied,Stale} from '../apps/api/work'
+import {ownData,reviewPrivacy} from '../apps/api/privacy'
 import type {Action,Role} from '../packages/contracts/work'
 
 test('shared case, role checks, extensions, review, dissent, repeat and escalation',async t=>{
@@ -21,7 +22,7 @@ test('shared case, role checks, extensions, review, dissent, repeat and escalati
  const code=a.code!
  const detail=()=>work.detail('Dispatcher',code)
  const officer='Asha Rao'
- const doAction=async(role:Role,action:Action)=>work.change({code,role,action,version:(await detail()).version,note:'Surface has been repaired',officer})
+ const doAction=async(role:Role,action:Action)=>work.change({code,role,action,version:(await detail()).version,note:'Surface has been repaired',officer,residentSummary:action==='accept'?'Pothole filled and sealed.':undefined})
  assert.equal((await detail()).reporters,2)
  await assert.rejects(doAction(officer,'assign'),Denied)
  await doAction('Dispatcher','assign')
@@ -49,6 +50,11 @@ test('shared case, role checks, extensions, review, dissent, repeat and escalati
  await doAction(officer,'proof')
  await doAction('Supervisor','accept')
  assert.equal((await work.timeline(hash(a.token!))).canVote,false)
+ assert.equal((await work.timeline(hash(a.token!))).repair,undefined)
+ assert.equal((await work.timeline(hash(a.token!),randomUUID())).repair,undefined)
+ const privateView=await work.timeline(hash(a.token!),a.session)
+ assert.equal(privateView.repair?.summary,'Pothole filled and sealed.')
+ assert.ok(!JSON.stringify(privateView).includes('Surface has been repaired'))
  const vote=(session:string,answer:boolean,round=2)=>work.vote({session,answer,round,code})
  await assert.rejects(vote(randomUUID(),true),Denied)
  await vote(a.session,true)
@@ -63,6 +69,10 @@ test('shared case, role checks, extensions, review, dissent, repeat and escalati
  await vote(a.session,true,3)
  await vote(b.session,true,3)
  assert.equal((await detail()).state,'Resolved')
+ assert.equal((await work.timeline(hash(a.token!),a.session)).canDispute,true)
+ assert.equal((await work.timeline(hash(a.token!))).canDispute,false)
+ await assert.rejects(vote(randomUUID(),false,3),Denied)
+ await assert.rejects(vote(a.session,false,2),Stale)
  const next=await file()
  assert.notEqual(next.code,code)
  const repeat=await work.detail('Dispatcher',next.code!)
@@ -72,4 +82,15 @@ test('shared case, role checks, extensions, review, dissent, repeat and escalati
  await work.sweep()
  await work.sweep()
  assert.equal((await work.detail('Supervisor',next.code!)).events.filter(e=>e.kind==='Deadline exceeded').length,1)
+ await work.vote({session:a.session,answer:false,round:3,code,comment:'Road cracked again'})
+ const reopened=await detail()
+ assert.equal(reopened.state,'Reopened')
+ assert.equal(reopened.escalated,true)
+ assert.equal(reopened.feedback[0].comment,'Road cracked again')
+ assert.equal((await db.query('SELECT answer FROM votes WHERE code=$1 AND round=3 AND answer',[code])).rows.length,2)
+ await assert.rejects(vote(a.session,false,3),Stale)
+ await ownData(db,{session:a.session,action:'withdraw'})
+ const [request]=await reviewPrivacy(db,{action:'list'})
+ await reviewPrivacy(db,{action:'redact',id:String(request.id),reason:'Resident requested removal'})
+ assert.equal((await detail()).feedback[0].comment,null)
 })

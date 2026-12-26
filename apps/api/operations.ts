@@ -50,7 +50,7 @@ export async function notices(db:PGlite,c:z.infer<typeof notification>){
    if(c.readThrough)await tx.query(`INSERT INTO notice_reads SELECT $1,seq FROM problem_status_events WHERE code=$2 AND seq=$3
      ON CONFLICT(report_id) DO UPDATE SET seq=greatest(notice_reads.seq,excluded.seq)`,[member.id,member.code,c.readThrough])
    return (await tx.query<Notice>(`SELECT c.code,c.category,c.state,c.ward,c.due_at,e.kind,e.at,e.seq,
-      e.seq-coalesce(n.seq,0) AS unread, c.state='Awaiting citizen' AND v.report_id IS NULL AS needs_vote
+      e.seq-coalesce(n.seq,0) AS unread, c.state='Awaiting citizen' AND v.report_id IS NULL AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=$1) AS needs_vote
       FROM cases c JOIN problem_status_events e ON e.code=c.code LEFT JOIN notice_reads n ON n.report_id=$1
       LEFT JOIN votes v ON v.code=c.code AND v.round=c.round AND v.report_id=$1
       WHERE c.code=$2 ORDER BY e.seq DESC LIMIT 1`,[member.id,member.code])).rows[0]

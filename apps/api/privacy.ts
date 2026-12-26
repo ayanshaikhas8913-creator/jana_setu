@@ -32,6 +32,7 @@ export function reviewPrivacy(db:Database,c:z.infer<typeof reviewRequest>){
        await tx.query("UPDATE search_features SET normalized='',embedding=null WHERE report_id=$1",[req.report_id])
        await tx.query('DELETE FROM clips WHERE report_id=$1',[req.report_id])
        await tx.query('UPDATE votes SET comment=null,photo=null WHERE report_id=$1',[req.report_id])
+       await tx.query('UPDATE repair_disputes SET comment=null,photo=null WHERE report_id=$1',[req.report_id])
      }
    }
    return (await tx.query(`SELECT q.id,q.state,q.created,m.code FROM privacy_requests q JOIN memberships m ON q.report_id=m.report_id WHERE q.state IN ('Pending','On hold') ORDER BY q.created`)).rows

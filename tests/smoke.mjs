@@ -55,11 +55,14 @@ for(const [role,action] of [['Dispatcher','assign'],[officer,'start'],[officer,'
    assert.equal(capture.location,cloud?'Within 150 m':'Location unavailable')
  }
  if(role==='Supervisor')assert.ok((await post('staff/audit',{})).length)
- await post('demo/actions',{code,role,action,version,officer,note:'Synthetic repair reviewed'})
+ await post('demo/actions',{code,role,action,version,officer,note:'Synthetic repair reviewed',residentSummary:action==='accept'?'The pothole was filled and sealed.':undefined})
 }
 await post('auth/logout',{})
-assert.equal((await post('tracking/timeline',{token})).canVote,false)
-const {round,canVote}=await post('tracking/timeline',{token,session})
+const shared=await post('tracking/timeline',{token})
+assert.equal(shared.canVote,false)
+assert.equal(shared.repair,undefined)
+const {round,canVote,repair}=await post('tracking/timeline',{token,session})
+assert.equal(repair.summary,'The pothole was filled and sealed.')
 assert.ok(canVote)
 await post('demo/votes',{code,round,session,answer:true})
 assert.equal((await post('tracking/resolve',{token})).state,'Resolved')

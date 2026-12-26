@@ -21,7 +21,7 @@ export async function openStore(path?:string,connection?:string){
     for(const {code} of missing.rows)await snapshot(tx,code)
   })
   return {
-    db,work:workflow(db),
+    db,work:workflow(db,!!connection),
     async send(c:z.infer<typeof command>,channelSender?:string):Promise<Reply>{
       const digest=hash(JSON.stringify(c))
       const token=hash('tracking:'+c.session)

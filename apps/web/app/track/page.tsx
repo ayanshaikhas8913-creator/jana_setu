@@ -47,14 +47,20 @@ export default function Track(){
    setBusy(true)
    try{
      await post('demo/votes',{code:data?.code,session:sessions[index??0],round:historyData?.round,answer,comment:answer?undefined:comment,photo:answer?undefined:photo})
-     setDisputing(false);setPhoto(undefined);setComment('');reload(x=>x+1)
+     setTimeline(undefined);setDisputing(false);setPhoto(undefined);setComment('');reload(x=>x+1)
    }catch{setError('Unable to confirm. Refresh to check the latest status.')}
    finally{setBusy(false)}
  }
  return <><section><small>PUBLIC TRACKING</small><h1>Complaint <br/>status<span>.</span></h1>
-   <p>This link works on this computer. Feedback requires a report saved in this browser.</p>
-   {sessions.length>1&&<label>Local demo reporter <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
-   {historyData?.canVote&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button>{!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>No, report a problem</button>:<>
+   <p>Anyone with the link can see the status. To review a repair, open it in the browser where you filed the report.</p>
+   {sessions.length>1&&<label>Saved report <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
+   {historyData?.repair&&<div className="tile">
+     <small>REPAIR · ATTEMPT {historyData.round}</small>
+     <p>{historyData.repair.summary||'A supervisor reviewed the repair.'}</p>
+     {historyData.canVote&&<p>Reminder scheduled for {date(historyData.repair.reminder)}. The case stays open without a response.</p>}
+   </div>}
+   {historyData?.canVote&&!disputing&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button></>}
+   {(historyData?.canVote||historyData?.canDispute)&&(!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>{historyData.canDispute?'Report a problem after confirmation':'No, report a problem'}</button>:<>
       <label>What still needs work? (optional)<textarea maxLength={600} value={comment} onChange={e=>setComment(e.target.value)}/></label>
       {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
         const file=e.target.files?.[0]
@@ -63,7 +69,8 @@ export default function Track(){
         setBusy(true)
         try{setPhoto(await preview(file))}catch{setError('Choose another image or continue without it.')}finally{setBusy(false)}
       }}/></label>}
-      <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button></>}</>}
+      <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button>
+      <button className="sample" disabled={busy} onClick={()=>{setDisputing(false);setComment('');setPhoto(undefined)}}>Cancel</button></>)}
    {historyData?.voted&&<p>Feedback recorded for this repair attempt.</p>}
  </section>
  <article><div className="bar">{data?.code||'Tracking'}</div><div className="body">

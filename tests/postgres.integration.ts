@@ -18,6 +18,8 @@ async function main(){
    const record=await store.work.detail('Dispatcher',receipt.code!)
    assert.equal(record.ward,'Sirpur')
    assert.equal(record.department,'Public Works')
+   assert.equal(record.reports[0].latitude,22.705574)
+   assert.equal(record.reports[0].longitude,75.812219)
    await store.work.change({role:'Dispatcher',code:record.code,version:record.version,action:'assign',officer:'Dev Shah',note:''})
    await assert.rejects(store.db.query('SELECT * FROM city_second.problems'))
    await assert.rejects(store.db.query("UPDATE problem_status_events SET kind='Changed'"))

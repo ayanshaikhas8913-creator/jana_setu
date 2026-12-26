@@ -15,7 +15,13 @@ export default function Home(){
   const [mode,setMode]=useState({spatial:false,hosted:false,speech:false})
   const [coords,setCoords]=useState('')
   const [showMap,setShowMap]=useState(false)
-  useEffect(()=>{post<typeof mode>('capabilities',{}).then(setMode).catch(()=>setWarning('Local service unavailable.'))},[])
+  const [service,setService]=useState<'loading'|'ready'|'offline'>('loading')
+  async function connect(){
+    setService('loading')
+    try{setMode(await post<typeof mode>('capabilities',{}));setService('ready')}
+    catch{setService('offline')}
+  }
+  useEffect(()=>{void connect()},[])
   const [english,setEnglish]=useState(false)
   const [reply,setReply]=useState(initial)
   const [text,setText]=useState('')
@@ -38,7 +44,7 @@ export default function Home(){
     location:'क्या यह जगह सही है?',
     done:'आपकी शिकायत दर्ज हो गई है।'
   }[step]
-  const translated={consent:'May we save this fictional report on this computer?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Is this the right location?',done:'Your report is registered.'}[step]
+  const translated={consent:'May we save this fictional report for the Indore pilot?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Is this the right location?',done:'Your report is registered.'}[step]
   const [transcript,setTranscript]=useState('')
   async function speech(){
     if(!clip||busy)return
@@ -72,12 +78,13 @@ export default function Home(){
       }
       if(!res.ok) throw new Error()
       const next:Reply=await res.json()
-      if(next.token){
+      setWarning('')
+      if(next.token)try{
         const key='reporters:'+next.token
         const ids:string[]=JSON.parse(localStorage.getItem(key)||'[]')
         localStorage.setItem(key,JSON.stringify([...new Set([...ids,session.current])]))
-      }
-      setWarning('')
+        sessionStorage.setItem('activeReporter',session.current)
+      }catch{setWarning('This browser could not save the receipt. Keep the tracking link.')}
       setReply(next)
       pending.current=undefined
       setText('')
@@ -104,9 +111,9 @@ export default function Home(){
        <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>Find ward</button>
        <button disabled={busy} onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.'))}>Use current location</button></>}
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
-      {step==='consent'&&<p>Use fictional details only. Messages stay in the local demo database. Close this page to decline.</p>}
+      {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile to review repairs or request withdrawal.</p>}
       {warning&&<p role="alert">{warning}</p>}
-      {error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
+      {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
         <textarea aria-label="Describe a fictional issue" placeholder="Type a sample issue…" maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
         {process.env.NEXT_PUBLIC_TEXT_ONLY!=='1'&&<><label>Optional sample photo

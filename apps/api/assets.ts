@@ -33,7 +33,8 @@ export async function stage(tx:Query,value:string,mime='image/jpeg'){
 
 export async function withdrawMedia(tx:Query,report:string){
  const refs=await tx.query<{ref:string|null}>(`SELECT photo AS ref FROM reports WHERE id=$1
-   UNION SELECT photo FROM votes WHERE report_id=$1 UNION SELECT content FROM clips WHERE report_id=$1`,[report])
+   UNION SELECT photo FROM votes WHERE report_id=$1 UNION SELECT photo FROM repair_disputes WHERE report_id=$1
+   UNION SELECT content FROM clips WHERE report_id=$1`,[report])
  for(const {ref} of refs.rows){
    if(!ref?.startsWith(prefix))continue
    const id=ref.split(':')[1]

@@ -152,10 +152,11 @@ export function whatsapp(store:Store,config:Config,request=fetch,speechKey=voice
    if(job.kind==='notify'){
      const {code,seq}=job.payload
      if(Number(seq)===1)return
-     const rows=await db.query<{destination:string,sender:string,kind:string,round:number,state:string}>(`SELECT s.sender,s.destination,e.kind,p.round,p.state FROM subscribers s JOIN problems p ON p.code=s.code
+     const rows=await db.query<{destination:string,sender:string,kind:string,round:number,state:string,summary:string|null}>(`SELECT s.sender,s.destination,e.kind,p.round,p.state,r.resident_summary AS summary FROM subscribers s JOIN problems p ON p.code=s.code
+       LEFT JOIN reminders r ON r.code=p.code AND r.round=p.round
        JOIN problem_status_events e ON e.code=p.code WHERE s.destination<>'' AND s.code=$1 AND e.seq=$2`,[code,seq])
      for(const row of rows.rows){
-       const suffix=row.state==='Awaiting citizen'?' · Reply YES '+code+' '+row.round+' or NO '+code+' '+row.round:''
+       const suffix=row.state==='Awaiting citizen'?(row.summary?' · '+row.summary:'')+' · Reply YES '+code+' '+row.round+' or NO '+code+' '+row.round:row.state==='Resolved'?' · If the repair failed, reply NO '+code+' '+row.round:''
        await enqueue(db,'send',job.dedup+':'+row.sender,{sender:row.sender,code,destination:row.destination,text:seal(code+' · '+row.kind+suffix)})
      }
      return

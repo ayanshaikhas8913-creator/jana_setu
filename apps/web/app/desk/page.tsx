@@ -68,7 +68,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    setDetail(undefined)
    post<Summary[]>('demo/queue',{role}).then(list=>{
      if(active){setRows(list);setLoaded(true)}
-   }).catch(()=>{if(active)setError('Cannot load queue. Check the local API.')})
+   }).catch(()=>{if(active)setError('Cannot load the queue. Please refresh.')})
    return ()=>{active=false}
  },[role,refresh])
  const visible=rows.filter(c=>(!dept||dept===c.department)&&
@@ -87,7 +87,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    <div className="heading"><div><small>MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1></div>
    <strong>{role}</strong><button onClick={logout}>Sign out</button>
    <button onClick={()=>reload(refresh+1)}>Refresh</button></div>
-   <p>Local preview · Use fictional cases only. Sign out to change accounts.</p>
+   <p>Indore pilot · Use fictional cases only. Sign out to change accounts.</p>
    {(role==='Dispatcher'||role==='Supervisor')&&<div className="tabs"><button aria-pressed={!insights} onClick={()=>setInsights(false)}>Case queue</button><button aria-pressed={insights} onClick={()=>setInsights(true)}>Insights & policies</button></div>}
    {insights?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
    <div className="metrics">{[['Open',open.length],['Review',open.filter(c=>c.state==='Evidence review'||c.extension_reason).length],['Escalated',open.filter(c=>c.escalated).length],['Resolved',rows.length-open.length]].map(([label,n])=>
@@ -108,6 +108,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
 
 function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:()=>void}){
  const [note,setNote]=useState('')
+ const [residentSummary,setResidentSummary]=useState('')
  const [severity,setSeverity]=useState(c.severity)
  const [clip,setClip]=useState<string>()
  const [captureId,setCaptureId]=useState<string>()
@@ -121,7 +122,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
  async function act(action:Action){
    setBusy(true);setError('')
    try{
-     await post('demo/actions',{role,code:c.code,version:c.version,action,note,officer,severity,department:action==='route'?department:undefined,captureId:action==='proof'?captureId:undefined,clip:action==='proof'?clip:undefined,photo:action==='proof'?photo:undefined})
+     await post('demo/actions',{role,code:c.code,version:c.version,action,note,residentSummary:action==='accept'?residentSummary:undefined,officer,severity,department:action==='route'?department:undefined,captureId:action==='proof'?captureId:undefined,clip:action==='proof'?clip:undefined,photo:action==='proof'?photo:undefined})
      refresh()
    }catch(e){setError((e as Error).message)}
    finally{setBusy(false)}
@@ -141,7 +142,8 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    {c.feedback.map(f=><blockquote key={f.round}><strong>Citizen dispute · Attempt {f.round}</strong>{f.comment}{f.photo&&<img src={f.photo} alt="Dispute evidence"/>}</blockquote>)}
    <h3>Suggested first step</h3><p>{recommendation(c.category)}</p>
    <h3>Linked reports · {c.reporters}</h3>
-   {c.reports.map((r,i)=><blockquote key={i}>{r.description}<p>{r.match_reason}</p>{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
+   {c.reports.map((r,i)=><blockquote key={i}>{r.description}<p>{r.match_reason}</p>
+     {r.latitude!==null&&r.longitude!==null&&<p>Reported location · <strong>{r.latitude.toFixed(6)}, {r.longitude.toFixed(6)}</strong></p>}{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
    {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}</div>)}
    {c.extension_reason&&<p>Pending {c.extension_hours}-hour extension · {c.extension_reason}</p>}
    {c.state==='Awaiting citizen'&&<p>Waiting for each reporter to confirm through their original browser.</p>}
@@ -170,7 +172,10 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
        {button('proof','Submit evidence · 10+ characters',10)}
        {!c.extension_reason&&button('extend','Request '+c.extension_hours+' more hours')}
      </>}
-     {supervisor&&c.state==='Evidence review'&&<>{button('accept','Send for citizen confirmation')}{button('reject','Return for more work')}</>}
+     {supervisor&&c.state==='Evidence review'&&<><label>Repair summary for residents
+       <textarea value={residentSummary} onChange={e=>setResidentSummary(e.target.value)} maxLength={400} placeholder="Describe the repair without names, phone numbers or internal notes."/>
+       </label><small>Enter an internal review reason above and at least 10 characters for residents.</small>
+       <button disabled={busy||!note.trim()||residentSummary.trim().length<10} onClick={()=>act('accept')}>Send for citizen confirmation</button>{button('reject','Return for more work')}</>}
      {supervisor&&c.extension_reason&&<>{button('approve','Approve extension')}{button('deny','Deny extension')}</>}
      {(dispatch||supervisor)&&!c.escalated&&button('escalate','Escalate with reason')}
      {mine&&c.state==='Evidence review'&&<p>Waiting for supervisor review.</p>}

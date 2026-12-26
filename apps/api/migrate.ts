@@ -32,12 +32,13 @@ async function migrate(){
      await client.query('ALTER TABLE '+t+' ENABLE ROW LEVEL SECURITY')
      await client.query('DROP POLICY IF EXISTS city_boundary ON '+t)
      await client.query(`CREATE POLICY city_boundary ON ${t} TO ${role} USING (current_user='${role}') WITH CHECK (current_user='${role}')`)
-     const immutable=['audit_reads','problem_status_events','snapshots','votes','evidence','clips','inbox','memberships']
+     const immutable=['audit_reads','problem_status_events','snapshots','votes','repair_disputes','evidence','clips','inbox','memberships']
      const permissions=['wards','department_routes'].includes(t)?'SELECT':immutable.includes(t)?'SELECT,INSERT':'SELECT,INSERT,UPDATE'
      await client.query('GRANT '+permissions+' ON '+t+' TO '+role)
    }
    await client.query('GRANT DELETE ON clips TO '+role)
    await client.query('GRANT UPDATE(comment,photo) ON votes TO '+role)
+   await client.query('GRANT UPDATE(comment,photo) ON repair_disputes TO '+role)
    await client.query('COMMIT')
  }catch(e){await client.query('ROLLBACK');throw e}
  finally{client.release();await db.end()}

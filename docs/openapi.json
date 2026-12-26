@@ -829,6 +829,11 @@
                       "Ira Sen"
                     ]
                   },
+                  "residentSummary": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 400
+                  },
                   "severity": {
                     "type": "integer",
                     "minimum": 1,
