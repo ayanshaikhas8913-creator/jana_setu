@@ -12,7 +12,7 @@ test('shared case, role checks, extensions, review, dissent, repeat and escalati
  async function file(){
    const session=randomUUID()
    let version=0
-   for(const input of ['Yes','pothole','Yes','Lake Road'])
+   for(const input of ['Yes','pothole','Yes','Chandan Nagar'])
      await send({session,input,message:randomUUID(),version:version++})
    return {session,...await send({session,input:'Yes',message:randomUUID(),version})}
  }

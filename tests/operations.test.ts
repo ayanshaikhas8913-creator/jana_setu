@@ -17,7 +17,7 @@ test('private notices, media ownership, spatial boundary, two-person priority co
  async function create(x:number){
    const session=randomUUID()
    let version=0
-   for(const input of ['Yes','Traffic signal broken','Yes','Lake Road'])
+   for(const input of ['Yes','Traffic signal broken','Yes','Chandan Nagar'])
      await send({session,input,version:version++,message:randomUUID()})
    return {session,...await send({session,input:'Yes',version,message:randomUUID(),pin:{x,y:10},clip:wav()})}
  }

@@ -34,7 +34,7 @@ await post('auth/logout',{})
 await checkQueue('Ira Sen',401)
 const session=crypto.randomUUID()
 let result={version:0}
-const point=cloud?'gps:22.96,76.05':'Lake Road'
+const point=cloud?'gps:22.705574,75.812219':'Chandan Nagar'
 for(const input of ['Yes','सड़क पर गड्ढा '+session.slice(0,6),'Yes',point,'Yes'])
  result=await post('demo/messages',{session,message:crypto.randomUUID(),input,version:result.version})
 const {code,token}=result
@@ -49,7 +49,7 @@ for(const [role,action] of [['Dispatcher','assign'],[officer,'start'],[officer,'
  const {version,snapshot}=await post('demo/queue',{role,code})
  assert.ok(snapshot.weights)
  if(action==='proof'){
-   const location=cloud?{lat:22.96,lng:76.05,accuracy:10,timestamp:Date.now()}:undefined
+   const location=cloud?{lat:22.705574,lng:75.812219,accuracy:10,timestamp:Date.now()}:undefined
    const capture=await post('staff/capture',{code,version,location})
    assert.ok(capture.id)
    assert.equal(capture.location,cloud?'Within 150 m':'Location unavailable')

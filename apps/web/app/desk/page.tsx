@@ -6,7 +6,7 @@ import './desk.css'
 
 import {Camera} from './camera'
 import {Operations,describe} from './operations'
-import {departments,impact} from '../../../../packages/contracts/operations'
+import {departments} from '../../../../packages/contracts/operations'
 import {recommendation} from '../../../../packages/modules/advice'
 import {MapPin} from '../pin'
 import {ClipInput,Player} from '../clip'
@@ -136,7 +136,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    {c.previous_code&&<p>Repeat of {c.previous_code}. Previous officer {c.excluded} excluded.</p>}
    <h3>Priority · {c.score} / 100</h3>
    <p>{describe(c.snapshot.parts)}</p>
-   <p>Illustrative ward population · {impact[c.ward]} · Revision {c.snapshot.revision}</p>
+   <p>Indore · {c.ward} · Revision {c.snapshot.revision}</p>
    <details><summary>Priority history & weights</summary>{c.history.map((s,i)=><p key={i}><strong>{s.score}/100 · {date(s.at)} · Revision {s.revision}</strong>Weights · {describe(s.weights)}<br/>Points · {describe(s.parts)}</p>)}</details>
    {c.feedback.map(f=><blockquote key={f.round}><strong>Citizen dispute · Attempt {f.round}</strong>{f.comment}{f.photo&&<img src={f.photo} alt="Dispute evidence"/>}</blockquote>)}
    <h3>Suggested first step</h3><p>{recommendation(c.category)}</p>

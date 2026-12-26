@@ -12,10 +12,11 @@ async function main(){
    const send=(input:string)=>store.send({session,input,message:randomUUID(),version})
    for(const input of ['Yes','Pothole on road','Yes'])version=(await send(input)).version
    await assert.rejects(send('gps:0,0'),InvalidInput)
-   version=(await send('gps:10.5,10.5')).version
+   await assert.rejects(send('gps:22.96,76.05'),InvalidInput)
+   version=(await send('gps:22.705574,75.812219')).version
    const receipt=await send('Yes')
    const record=await store.work.detail('Dispatcher',receipt.code!)
-   assert.equal(record.ward,'Fixture North')
+   assert.equal(record.ward,'Sirpur')
    assert.equal(record.department,'Public Works')
    await store.work.change({role:'Dispatcher',code:record.code,version:record.version,action:'assign',officer:'Dev Shah',note:''})
    await assert.rejects(store.db.query('SELECT * FROM city_second.problems'))

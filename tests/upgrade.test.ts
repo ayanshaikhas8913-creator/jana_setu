@@ -19,7 +19,7 @@ test('officer capacity, department SLA and restart preserve existing links',asyn
    const session=randomUUID()
    let version=0
    const send=(input:string)=>store.send({input,session,message:randomUUID(),version:version++})
-   for(const input of ['yes','road repair','yes','Lake Road'])await send(input)
+   for(const input of ['yes','road repair','yes','Chandan Nagar'])await send(input)
    const {code,token}=await send('yes')
    const c=await store.work.detail('Dispatcher',code!)
    assert.equal(c.extension_hours,6)

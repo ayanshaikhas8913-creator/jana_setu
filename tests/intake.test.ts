@@ -8,7 +8,7 @@ test('unknown and ambiguous text need a selection',()=>{
   for(const text of ['something','water on road'])
     assert.equal(advance({step:'describe'},text).step,'select')
   assert.throws(()=>advance({step:'consent'},'road'),InvalidInput)
-  assert.throws(()=>advance({step:'locate'},'arbitrary address'),InvalidInput)
+  for(const input of ['arbitrary address','Lake Road','Demo ward','Dewas'])assert.throws(()=>advance({step:'locate'},input),InvalidInput)
   assert.equal(command.safeParse({session:randomUUID(),message:randomUUID(),version:0,input:' '.repeat(501)}).success,false)
 })
 
@@ -17,7 +17,7 @@ test('both confirmations, corrections, replay, deadline and redaction',async t=>
   t.after(()=>s.db.close())
   const session=randomUUID()
   const make=(input:string,version:number)=>({session,message:randomUUID(),version,input})
-  const sequence=['Yes','सड़क पर गड्ढा','No','Roads','हाँ','Lake Road','No','Central Market']
+  const sequence=['Yes','सड़क पर गड्ढा','No','Roads','हाँ','Chandan Nagar','No','Sirpur']
   for(const [i,input] of sequence.entries()){
     const reply=await s.send(make(input,i))
     if(i===1)assert.equal(reply.category,'Roads')
@@ -32,7 +32,7 @@ test('both confirmations, corrections, replay, deadline and redaction',async t=>
   assert.equal((await s.db.query('SELECT * FROM reports')).rows.length,1)
   assert.equal(await s.track('bad'),undefined)
   const receipt=await s.track(first.token!)
-  assert.equal(receipt.ward,'Ward 01')
+  assert.equal(receipt.ward,'Sirpur')
   assert.equal(receipt.code,first.code)
   assert.equal(Date.parse(receipt.due_at)-Date.parse(receipt.registered_at),48*3600000)
   assert.deepEqual(Object.keys(receipt).sort(),['category','code','department','due_at','registered_at','state','ward'])

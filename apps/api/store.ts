@@ -8,7 +8,7 @@ import {workflow,record} from './work'
 import {database} from './database'
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
-import {places,indoreWards,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
+import {indoreWards,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
 import {advance,InvalidInput} from '../../packages/modules/intake'
 
 export const command=z.object({session:z.uuid(),message:z.uuid(),version:z.number().int().nonnegative(),photo:image.optional(),clip:clip.optional(),pin:z.object({x:z.number().int().min(0).max(1000),y:z.number().int().min(0).max(600)}).strict().optional(),input:z.string().trim().min(1).max(500)}).strict()
@@ -48,7 +48,7 @@ export async function openStore(path?:string,connection?:string){
           if(!(Math.abs(lat)<=90&&Math.abs(lng)<=180))throw new InvalidInput()
           const matches=await tx.query<{name:string,department:string,population:number}>(`SELECT w.name,r.department,w.population FROM wards w
             LEFT JOIN department_routes r ON w.id=r.ward AND r.category=$3
-            WHERE ST_Covers(w.boundary,ST_SetSRID(ST_Point($1,$2),4326)) LIMIT 2`,[lng,lat,row.draft.category])
+            WHERE w.id LIKE 'indore-%' AND w.name=ANY($4::text[]) AND ST_Covers(w.boundary,ST_SetSRID(ST_Point($1,$2),4326)) LIMIT 2`,[lng,lat,row.draft.category,indoreWards])
           if(matches.rows.length!==1)throw new InvalidInput()
           const {name,department,population}=matches.rows[0]
           draft={...row.draft,step:'location',place:name,gps:{lat,lng,ward:name,department,population}}
@@ -65,6 +65,7 @@ export async function openStore(path?:string,connection?:string){
         const reply:Reply={step,category,place,version:c.version+1}
         await tx.query('INSERT INTO intake_sessions(id,version,draft) VALUES ($1,$2,$3) ON CONFLICT(id) DO UPDATE SET version=excluded.version,draft=excluded.draft',[c.session,reply.version,JSON.stringify(step==='done'?{step}:draft)])
         if(step==='done'){
+          if(!indoreWards.some(ward=>ward===place))throw new InvalidInput()
           const report=randomUUID()
           if(connection)await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))',[category+'|'+place])
           const gps=draft.gps
@@ -104,7 +105,7 @@ export async function openStore(path?:string,connection?:string){
           }else{
           const department=gps?(gps.department||'General triage'):category==='Other'?'General triage':category==='Roads'?'Public Works':category!
           const rule=await serviceRule(tx,department)
-          await tx.query("INSERT INTO problems(code,report_id,token_digest,ward,department,due_at,extension_hours) VALUES ($1,$2,$3,$4,$5,now()+make_interval(hours=>$6),$7)",[reply.code,report,hash(token),gps?.ward??indoreWards.find(name=>name===place)??('Ward 0'+(places.findIndex(p=>p===place)+1)),department,rule.hours,rule.extension])
+          await tx.query("INSERT INTO problems(code,report_id,token_digest,ward,department,due_at,extension_hours) VALUES ($1,$2,$3,$4,$5,now()+make_interval(hours=>$6),$7)",[reply.code,report,hash(token),gps?.ward??place,department,rule.hours,rule.extension])
           await tx.query("INSERT INTO problem_status_events(code,seq,kind) VALUES ($1,1,'Registered')",[reply.code])
           if(match){
             await tx.query('UPDATE problems SET previous_code=$2,excluded=$3 WHERE code=$1',[reply.code,match.code,match.owner_name])

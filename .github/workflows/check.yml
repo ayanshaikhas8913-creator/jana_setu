@@ -46,6 +46,6 @@ jobs:
           docker exec fixture psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE city_fixture_app LOGIN PASSWORD 'limited'; CREATE ROLE city_second_app LOGIN PASSWORD 'other';"
           npm run db:migrate
           CITY_ID=second npm run db:migrate
-          npm run db:wards -- tests/wards.geojson
+          npm run db:wards -- data/indore-pilot/wards.geojson
           node_modules/.bin/tsx tests/postgres.integration.ts
           node_modules/.bin/tsx tests/indore.postgis.ts

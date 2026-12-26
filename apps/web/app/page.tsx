@@ -60,7 +60,7 @@ export default function Home(){
       const res=await fetch('/v1/demo/messages',{method:'POST',headers:{'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip}:{}),session:session.current,version:reply.version})})
       if(res.status===400&&input.startsWith('gps:')){
         pending.current=undefined
-        setWarning('Select a location inside a single supported ward.')
+        setWarning('Choose a point inside Sirpur, Chandan Nagar or Kalani Nagar in Indore.')
         return
       }
       if(res.status===400&&(photo||clip)){
@@ -86,7 +86,7 @@ export default function Home(){
   }
   const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:indoreWards):step==='consent'?['Yes, start demo']:['Yes','No']
   return <>
-    <section><small>CITIZEN SERVICES</small><h1>Report a <br/>local issue<span>.</span></h1>
+    <section><small>INDORE · MADHYA PRADESH</small><h1>Report a <br/>local issue<span>.</span></h1>
       <p>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'Describe a fictional problem in Hindi or English and follow the repair from your inbox.':'Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.'}</p>
       <ol>{labels.map((label,i)=><li key={label} aria-current={i===index?'step':undefined} className={i<=index?'active':''}>{label}</li>)}</ol>
       <svg viewBox="0 0 420 130" aria-hidden="true"><path fill="#c7e0d8" d="M0 99V69h34V43h27v27h31V54h36v45h168V53h28V35h29v46h19V59h26v40Z"/><circle cx="251" cy="43" r="30" fill="#ffb86b"/><g stroke="#11685e" strokeWidth="4" fill="none"><path d="M0 91H420M102 99V19M308 99V19M0 89Q61 81 102 26Q205 144 308 26Q346 79 420 89M10 106H410M61 118H190M212 118H373"/><path strokeWidth="2" d="M71 59V91M47 74V91M130 53V91M160 74V91M250 74V91M280 53V91M342 61V91M368 76V91"/></g></svg>
@@ -97,7 +97,7 @@ export default function Home(){
       <div aria-live="polite"><h2 lang={english?'en':'hi'}>{english?translated:prompt}</h2>
       {category&&<p>Category <strong>{category}</strong></p>}
       {place&&<p>Location <strong>{place}</strong></p>}</div>
-      {step==='locate'&&!mode.spatial&&<p>Indore · Madhya Pradesh</p>}
+      {step==='locate'&&<p>Indore pilot · {indoreWards.join(' · ')}</p>}
       {step==='locate'&&mode.spatial&&<><label>Issue coordinates<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
        <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Close map':'Choose on OpenStreetMap'}</button>
        {showMap?<StreetMap coords={coords} onSelect={setCoords}/>:<small>Opening the map shares the displayed area with OpenStreetMap. You can also type coordinates.</small>}

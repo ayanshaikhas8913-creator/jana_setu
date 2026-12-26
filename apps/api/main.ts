@@ -22,13 +22,14 @@ import {z} from 'zod'
 import {credentials,localAccounts,sessions} from './auth'
 import {ForbiddenException,UnauthorizedException,Headers,Res} from '@nestjs/common'
 import {hash,command,Conflict,openStore} from './store'
+import {indoreWards} from '../../packages/contracts/intake'
 import {InvalidInput} from '../../packages/modules/intake'
 
 async function main(){
   mkdirSync('.local',{recursive:true})
   const hosted=process.env.JANASETU_MODE==='hosted'
   if(hosted&&(!process.env.DATABASE_URL||!process.env.REDIS_URL||!process.env.CITY_ID))throw Error('Hosted mode requires PostgreSQL, a city and Redis')
-  const store=await openStore('.local/postgres',process.env.DATABASE_URL)
+  const store=await openStore('.local/indore-postgres',process.env.DATABASE_URL)
   const readOverview=cityOverview(store.db)
   const provider=z.enum(['supabase','oidc','local']).default(hosted?'oidc':'local').parse(process.env.STAFF_AUTH)
   if(hosted&&provider==='local')throw Error('Hosted access requires an identity provider')
@@ -147,7 +148,7 @@ async function main(){
     @Post('wards') @HttpCode(200)
     async wards(){
       if(!process.env.DATABASE_URL)return []
-      return (await store.db.query('SELECT ST_AsGeoJSON(boundary)::json AS geometry FROM wards')).rows
+      return (await store.db.query("SELECT ST_AsGeoJSON(boundary)::json AS geometry FROM wards WHERE id LIKE 'indore-%' AND name=ANY($1::text[])",[indoreWards])).rows
     }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
     overview(){return readOverview()}

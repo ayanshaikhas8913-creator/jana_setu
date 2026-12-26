@@ -80,6 +80,6 @@ D20 · Hosted media scanning. Hosted uploads require a configured ClamAV endpoin
 
 D21 · Synthetic text preview. Use a single Render Free web service in Singapore for a test deployment with synthetic data only. Next.js proxies to the local API. Uploads remain blocked without ClamAV. The service can sleep and delay jobs. Validate memory on the host. This profile cannot certify SLA timing or media workflows.
 
-D22 · Indore pilot. Keep the three [sample wards](data/indore-pilot/README.md) separate from the existing Dewas test city. Run the embedded demo with Indore ward names. Validate coordinates and routes in PostGIS before importing into a separate pilot tenant.
+D22 · Indore only. The [pilot wards](data/indore-pilot/README.md) are Sirpur, Chandan Nagar and Kalani Nagar. Use a dedicated local database and validate both the ward identifier and name during GPS intake. Preserve earlier demo records separately. Switch hosted traffic only once a clean Indore database is ready.
 
 D23 · Offline language support. When intake rules cannot choose a category, compare Hindi, English and Romanized Hindi civic terms with nine hand-authored category profiles using cosine similarity. Leave ambiguous cases for manual selection. Keep citizen confirmation. For duplicate matching, use versioned binary term vectors alongside the existing text and location checks. Skip local vectors for numbered descriptions. These are pilot heuristics with no measured field accuracy. Gemini remains optional. Photo comparison still requires human review.

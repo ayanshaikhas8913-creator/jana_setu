@@ -8,10 +8,10 @@ import {staffClaims} from '../apps/api/identity'
 import {tenant} from '../apps/api/database'
 
 test('tenant and MFA claims are checked',()=>{
- const claims={sub:'user',janasetu_city:'dewas',janasetu_role:'Supervisor',acr:'mfa'}
- assert.equal(staffClaims(claims,'dewas','mfa').actor,'Supervisor')
+ const claims={sub:'user',janasetu_city:'indore',janasetu_role:'Supervisor',acr:'mfa'}
+ assert.equal(staffClaims(claims,'indore','mfa').actor,'Supervisor')
  assert.throws(()=>staffClaims(claims,'other','mfa'))
- assert.throws(()=>staffClaims({...claims,acr:'password'},'dewas','mfa'))
+ assert.throws(()=>staffClaims({...claims,acr:'password'},'indore','mfa'))
  assert.throws(()=>tenant('invalid city'))
 })
 
