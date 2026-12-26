@@ -1,5 +1,7 @@
 import {useCapture,locationLabel} from './capture'
 import {eligible} from './management'
+import {urgency} from './intelligence'
+import {modelsEnabled,visual} from './local-ai'
 import {enqueue} from './jobs'
 import {stage,readAsset,checksum} from './assets'
 import {randomUUID} from 'node:crypto'
@@ -69,7 +71,7 @@ export function workflow(db:PGlite,spatial=false){
       return rows.rows.map(ranked).sort((a,b)=>b.score-a.score)
     },
     async detail(role:Role,id:string):Promise<Detail>{
-      return db.transaction(async tx=>{
+      const result=await db.transaction(async tx=>{
         const c=(await tx.query<Summary>('SELECT '+fields+' FROM cases WHERE code=$1',[id])).rows[0]
         requireRule(c && (manager(role)||c.owner_name===role))
         const events=(await tx.query<Entry>('SELECT kind,at,actor,note FROM problem_status_events WHERE code=$1 ORDER BY seq',[id])).rows
@@ -82,13 +84,34 @@ export function workflow(db:PGlite,spatial=false){
         const history=(await tx.query<Snapshot>('SELECT revision,weights,parts,score,at FROM snapshots WHERE code=$1 ORDER BY id DESC',[id])).rows
         const feedback=(await tx.query<Detail['feedback'][number]>(`SELECT round,comment,photo FROM votes WHERE code=$1 AND NOT answer
           UNION ALL SELECT round,comment,photo FROM repair_disputes WHERE code=$1 ORDER BY round DESC`,[id])).rows
+        const original=reports[0]?.photo
+        let similarCase:string|undefined
+        if(original&&manager(role)){
+          const digest=original.startsWith('asset:')?original.split(':')[2]:checksum(original)
+          const nearby=spatial?'ST_DWithin(base.point,r.point,150)':
+            '(base.pin_x-r.pin_x)^2+(base.pin_y-r.pin_y)^2<=22500'
+          similarCase=(await tx.query<{code:string}>(`SELECT p.code FROM problems p JOIN reports r ON p.report_id=r.id
+            JOIN problems current_case ON current_case.code=$1 JOIN reports base ON base.id=current_case.report_id
+            WHERE p.code<>$1 AND r.category=base.category AND p.ward=current_case.ward
+            AND p.state<>'Resolved' AND r.registered_at>now()-interval '21 days'
+            AND (r.photo=$2 OR r.photo LIKE $3) AND ${nearby}
+            ORDER BY r.registered_at DESC LIMIT 1`,[id,original,'asset:%:'+digest])).rows[0]?.code
+        }
         for(const row of [...reports,...proof,...feedback]){
           if(row.photo)row.photo=await readAsset(tx,row.photo)
         }
         const choices=role==='Dispatcher'?await eligible(tx,id,c.department,c.excluded):[]
         const {extension_hours}=(await tx.query<{extension_hours:number}>('SELECT extension_hours FROM problems WHERE code=$1',[id])).rows[0]
-        return {...ranked(c),choices,extension_hours,events,proof,reports,history,feedback}
+        const urgencyHint=reports.map(r=>urgency(r.description)).sort().at(-1)
+        return {...ranked(c),choices,extension_hours,events,proof,reports,history,feedback,urgencyHint,similarCase}
       })
+      const photo=result.reports.find(r=>r.photo)?.photo
+      if(photo&&modelsEnabled()){
+        const photoHint=await visual(photo).catch(()=>undefined)
+        return {...result,photoHint:photoHint&&photoHint!==result.category?
+          'Possible mismatch · inspect manually':photoHint??'Unclear · inspect manually'}
+      }
+      return result
     },
     async change(input:z.infer<typeof change>){
       if(input.photo||input.clip){

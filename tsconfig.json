@@ -15,7 +15,8 @@
     "apps/**/*.tsx",
     "packages/**/*.ts",
     "tests/**/*.ts",
-    "infra/check-lab.ts"
+    "infra/check-lab.ts",
+    "infra/check-ai.ts"
   ],
   "exclude": [
     "node_modules",

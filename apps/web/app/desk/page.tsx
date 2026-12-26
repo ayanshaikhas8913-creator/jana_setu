@@ -137,6 +137,9 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    <p>Registered {date(c.registered_at)}<br/>Due {date(c.due_at)}</p>
    {c.previous_code&&<p>Repeat of {c.previous_code}. Previous officer {c.excluded} excluded.</p>}
    <h3>Priority · {c.score} / 100</h3>
+   {c.urgencyHint&&<p><strong>Keyword alert</strong> · {c.urgencyHint}. Confirm before changing priority.</p>}
+   {c.photoHint&&<p>First photo · CLIP suggestion · {c.photoHint}. Verify manually.</p>}
+   {c.similarCase&&<p>Possible duplicate · {c.similarCase} has the same photo nearby. Review both reports.</p>}
    <p>{describe(c.snapshot.parts)}</p>
    <p>Indore · {c.ward} · Revision {c.snapshot.revision}</p>
    <details><summary>Priority history & weights</summary>{c.history.map((s,i)=><p key={i}><strong>{s.score}/100 · {date(s.at)} · Revision {s.revision}</strong>Weights · {describe(s.weights)}<br/>Points · {describe(s.parts)}</p>)}</details>

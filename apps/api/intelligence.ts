@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {modelsEnabled,semantic,visual} from './local-ai'
 import sharp from 'sharp'
 import {readAsset} from './assets'
 import {categories} from '../../packages/contracts/intake'
@@ -15,7 +16,7 @@ export function normalize(value:string){
   .filter(w=>!['the','a','on','at','is','पर','है','का','में','के'].includes(w))
   .map(w=>Object.hasOwn(terms,w)?terms[w]:w).sort().join(' ')
 }
-// No raw text, metadata or media leaves this process. Only permit civic vocabulary.
+// Only approved civic vocabulary may be sent to Gemini.
 const vocabulary=new Set([...Object.values(terms),'sewage','park','power','traffic','signal','school','building','pipe','blocked','overflow','open','dangerous','flood','street','dark','tree','fallen','severe','major','minor'])
 export function safeTerms(text:string){return normalize(text).split(' ').filter(w=>vocabulary.has(w)).join(' ')}
 async function gemini(model:string,method:string,payload:unknown){
@@ -73,6 +74,11 @@ export function localEmbedding(text:string){
 export async function suggest(text:string){
  const local=localCategory(text)
  if(local)return local
+ if(modelsEnabled()){
+   const words=tokens(text)
+   if(profiles.filter(p=>p.split(' ').some(w=>words.has(w))).length>1||text==='Media report')return
+   return (await semantic(text)).category
+ }
  const terms=safeTerms(text)
  if(!terms||!process.env.GEMINI_MODEL)return
  const response=await gemini(process.env.GEMINI_MODEL,'generateContent',{
@@ -83,12 +89,22 @@ export async function suggest(text:string){
  if(result.confidence>=0.75)return result.category
 }
 export async function embedding(text:string){
+ if(modelsEnabled()){
+   if(/\p{N}/u.test(text)||text==='Media report')return
+   return (await semantic(text)).embedding
+ }
  const terms=safeTerms(text)
  const model=process.env.GEMINI_EMBEDDING_MODEL
  if(!model||!terms||!process.env.GEMINI_KEY)return localEmbedding(text)
  const raw=await gemini(model,'embedContent',{model:'models/'+model,content:{parts:[{text:terms}]},outputDimensionality:768})
  const values=z.array(z.number().finite()).length(768).parse(raw.embedding.values)
  return {model,vector:JSON.stringify(values)}
+}
+export function urgency(text:string){
+ if(/\b(live wire|exposed wires?|sparks?|electrocution|open manhole|collapsed|injur(?:y|ed))\b|खुला मैनहोल|करंट|चिंगारी|khula manhole|khula taar/iu.test(text))
+   return 'Review for severity 5 · possible immediate hazard'
+ if(/\b(flooded|overflowing|impassable|no water|sewage overflow)\b|जलभराव|पानी नहीं|paani nahi/iu.test(text))
+   return 'Review for severity 4 · possible service disruption'
 }
 async function fingerprint(data:string){
  const pixels=await sharp(Buffer.from(data.split(',')[1],'base64')).resize(9,8,{fit:'fill'}).greyscale().raw().toBuffer()
@@ -99,12 +115,22 @@ export async function assess(db:Database,job:Job){
  const row=(await db.query<{before:string|null,after:string|null}>(`SELECT r.photo AS before,e.photo AS after FROM evidence e
     JOIN problems p ON p.code=e.code JOIN reports r ON r.id=p.report_id WHERE e.code=$1 AND e.round=$2`,[code,round])).rows[0]
  if(!row)throw Error('Missing evidence')
- let verdict='Inconclusive',reason='Staff review required. Missing before or after photo.'
+ let verdict='Inconclusive',reason='Staff review required. Missing before or after photo.',model='dHash-64'
  if(row.before&&row.after){
-   const [a,b]=await Promise.all([row.before,row.after].map(async value=>fingerprint(await readAsset(db,value))))
+   const photos=await Promise.all([row.before,row.after].map(value=>readAsset(db,value)))
+   const [a,b]=await Promise.all(photos.map(fingerprint))
    const distance=a.filter((bit,i)=>bit!==b[i]).length
    if(distance<=3){verdict='Review required';reason='Photos appear nearly identical. Verify the repair independently.'}
    else reason='Photos differ. A visual change alone cannot verify the repair.'
+   if(modelsEnabled()){
+     const before=await visual(photos[0]).catch(()=>undefined)
+     if(before){
+       const after=await visual(photos[1]).catch(()=>undefined)
+       reason+=after&&after!==before?' Image categories disagree. Inspect both photos manually.':
+         ' Suggested photo categories before / after · '+before+' / '+(after??'unclear')+'.'
+       model+=' + CLIP-B32-q8'
+     }
+   }
  }
- await db.query("INSERT INTO assessments(code,round,verdict,reason,model) VALUES($1,$2,$3,$4,'dHash-64') ON CONFLICT DO NOTHING",[code,round,verdict,reason])
+ await db.query("INSERT INTO assessments(code,round,verdict,reason,model) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",[code,round,verdict,reason,model])
 }

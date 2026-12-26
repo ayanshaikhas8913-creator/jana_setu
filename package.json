@@ -2,6 +2,8 @@
   "name": "janasetu",
   "private": true,
   "scripts": {
+    "ai:setup": "npm install --prefix .local/ai --no-fund --no-audit --ignore-scripts @huggingface/transformers@3.8.1 && node infra/ai-download.mjs",
+    "ai:check": "tsx infra/check-ai.ts",
     "dev:cloud": "concurrently -k \"node --env-file=.local/cloud.env --import tsx apps/api/main.ts\" \"npm run web\"",
     "lab:init": "node infra/lab.mjs",
     "lab:up": "npm run lab:init && docker compose --env-file .local/lab/services.env -f infra/local.yaml up -d --build --wait && node --env-file=.local/lab/migration.env --import tsx apps/api/migrate.ts && node --env-file=.local/lab/migration.env --import tsx apps/api/import-wards.ts data/indore-pilot/wards.geojson",

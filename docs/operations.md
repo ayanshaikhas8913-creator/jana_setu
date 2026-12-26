@@ -35,6 +35,16 @@ Hosted deployments default to OIDC. With Supabase staff access, replace the OIDC
 
 ## Local workflow
 
+### Local Indore AI
+
+Run `npm run ai:setup` from the repository root. It installs Transformers.js separately under the ignored .local/ai directory and verifies the two pinned model downloads. Rerun the command to resume a partial download. The ONNX files total about 272 MB plus tokenizers and runtime dependencies.
+
+Run `npm run ai:check` to compare E5 alone with combined routing on nine synthetic complaints, inspect the sample photos and verify the evidence workflow in an in-memory database. This check uses no staff credentials. Use only synthetic data. The test set cannot measure field performance.
+
+To enable inference set `LOCAL_AI=1` in the local API environment before starting it. Keep the existing private media scanner enabled. Restart the API with the flag unset to restore the previous path. Hosted mode ignores the flag. The local runtime never downloads missing weights during requests. On model failure, the API keeps manual category selection, civic keyword matching and staff evidence review available. Run the check again after changing files.
+
+The staff desk shows an advisory CLIP category for the first available report photo. Inspect the evidence directly. Similarity scores are not probabilities of a correct diagnosis. The nearby photo alert is limited to dispatchers and supervisors. It requires the same stored photo, category and ward, and a point within 150 m of a recent open report. A matching photo alone never merges reports. Keyword alerts suggest a severity for review and leave the score unchanged.
+
 ### Private media
 
 On an English-language Windows development machine, set `MEDIA_SCANNER=defender` in `.local/cloud.env` to scan each upload with Microsoft Defender. The API uses a unique temporary file per upload, removes it after scanning and rejects uploads without a clean result. A configured `CLAMD_URL` takes precedence. Use ClamAV for the Linux deployment.

@@ -5,7 +5,43 @@ import {readFileSync} from 'node:fs'
 import {openStore} from '../apps/api/store'
 import {cleanPhoto,image} from '../apps/api/photo'
 import {indoreWards} from '../packages/contracts/intake'
-import {localCategory,localEmbedding} from '../apps/api/intelligence'
+import {localCategory,localEmbedding,urgency,suggest} from '../apps/api/intelligence'
+import {modelsEnabled} from '../apps/api/local-ai'
+
+test('hazard clues are advisory and mixed topics stay unclassified locally',async t=>{
+ const saved={...process.env}
+ t.after(()=>{process.env=saved})
+ process.env.LOCAL_AI='1'
+ delete process.env.JANASETU_MODE
+ assert.ok(modelsEnabled())
+ assert.equal(await suggest('water and garbage'),undefined)
+ assert.match(urgency('open manhole')!,/severity 5/)
+ assert.match(urgency('करंट')!,/severity 5/)
+ assert.match(urgency('paani nahi')!,/severity 4/)
+ assert.equal(urgency('street lamp'),undefined)
+ process.env.JANASETU_MODE='hosted'
+ assert.equal(modelsEnabled(),false)
+})
+
+test('matching photos only flag nearby cases for managers and never auto-merge',async t=>{
+ const {db,send,work}=await openStore()
+ t.after(()=>db.close())
+ const photo='data:image/jpeg;base64,'+readFileSync('data/indore-pilot/test-1-before.jpg').toString('base64')
+ async function file(x:number){
+   const session=randomUUID()
+   let version=0
+   for(const input of ['Yes','Media report','Roads','Yes','Sirpur'])
+     await send({session,input,version:version++,message:randomUUID()})
+   return (await send({session,input:'Yes',version,message:randomUUID(),pin:{x,y:20},photo})).code!
+ }
+ const first=await file(10),second=await file(160),far=await file(311)
+ assert.notEqual(first,second)
+ const detail=await work.detail('Dispatcher',first)
+ assert.equal(detail.similarCase,second)
+ assert.equal((await work.detail('Supervisor',far)).similarCase,undefined)
+ await work.change({role:'Dispatcher',action:'assign',version:detail.version,officer:'Asha Rao',code:first,note:''})
+ assert.equal((await work.detail('Asha Rao',first)).similarCase,undefined)
+})
 
 test('offline civic vocabulary, ambiguity and duplicate features',()=>{
  for(const [text,expected] of [
