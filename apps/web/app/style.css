@@ -167,7 +167,8 @@ summary{color:var(--green);cursor:pointer;font-weight:700;font-size:15px}
  .reportPage{display:flex;flex-direction:column;gap:22px}
  .hero,main>article,.wizard{width:100%}.hero h1{font-size:clamp(36px,8.8vw,49px);margin:13px 0 9px}
  .hero p,main>section>p,.hub>p{font-size:15px;max-width:none}
- .skyline{width:43%;position:absolute;right:0;top:25px;margin:0}
+ main>section .skyline{display:none}
+ .hero .skyline{width:43%;position:absolute;right:0;top:25px;margin:0}
  .eyebrow{font-size:11px;padding:5px 10px}
  .inProgress .hero{display:none}.wizard{scroll-margin-top:12px}
  main>section{margin-bottom:20px}
@@ -183,7 +184,7 @@ summary{color:var(--green);cursor:pointer;font-weight:700;font-size:15px}
  h1{font-size:39px}.foot i{display:inline-block;height:10px;margin:0}.foot span:first-child{max-width:340px}
 }
 @media(max-width:480px),(min-width:481px) and (max-width:780px) and (max-height:870px){
- .skyline{top:43px;width:43%}.hero h1{font-size:min(9.4vw,48px)}
+ .hero .skyline{top:43px;width:43%}.hero h1{font-size:min(9.4vw,48px)}
  .hero:lang(hi) h1{font-size:min(7vw,42px)}.foot span:first-child{font-size:11px}
  .tools button{font-size:13px}.tools .theme{width:38px;min-height:38px}
  .intro .hero p{display:none}.intro .shield{float:left;margin:0 10px 0 0;width:34px;height:34px;border-radius:10px}.intro .shield svg{width:23px}.intro h2{font-size:21px;line-height:34px;margin:0 0 12px}.intro .notes{margin:10px 0 4px;padding:12px}.intro .notes div+div{margin-top:8px}.intro .body{padding:18px 5%}.intro .past{margin-top:14px}.hero p{font-size:14px}.steps li span{width:28px;height:28px}.steps li+li:before{top:14px}
@@ -208,5 +209,5 @@ summary{color:var(--green);cursor:pointer;font-weight:700;font-size:15px}
 .wardMap svg{width:min(100%,210px)}
 @media(min-width:781px) and (max-height:820px){main{padding-block:30px}.top{min-height:68px}.hero h1{font-size:clamp(54px,5.3vw,72px)}.skyline{max-height:265px;object-fit:contain}.steps{padding-top:20px}.intro .body{padding-block:20px}.intro .notes{padding:14px}.intro .shield{float:left;margin:0 14px 0 0;width:42px;height:42px}.intro h2{margin:0 0 14px;line-height:42px}.intro .past{margin-top:12px}}
 @media(max-width:480px) and (max-height:730px){main{padding-top:15px}.intro{gap:10px}.intro .hero h1{font-size:8vw}.intro .eyebrow{display:none}.intro .skyline{top:0}.intro .bar{min-height:42px}.intro .bar{padding-block:10px}.steps{padding-top:14px}.intro .shield{display:none}.intro .body{padding-block:12px}.intro .notes{padding:8px 10px}.intro .notes div{font-size:12px}.intro .start{min-height:44px;padding-block:9px;margin-top:6px}}
-@media(min-width:481px) and (max-width:660px){.hero h1{font-size:7.4vw}.hero:lang(hi) h1{font-size:6.4vw}.skyline{top:30px;width:40%}}
+@media(min-width:481px) and (max-width:660px){.hero h1{font-size:7.4vw}.hero:lang(hi) h1{font-size:6.4vw}.hero .skyline{top:30px;width:40%}}
 @media(max-width:780px){html{scroll-padding-bottom:90px}}
