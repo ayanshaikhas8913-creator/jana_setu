@@ -1,4 +1,5 @@
 'use client'
+import {Wards} from '../wards'
 import {Privacy} from './privacy'
 import {Management} from './management'
 import {useEffect,useState} from 'react'
@@ -39,6 +40,7 @@ export function Operations({rows,role,refresh}:{rows:Summary[],role:Role,refresh
  }
  return <div className="panel">
    <small>STAFF INSIGHTS</small>
+   <Wards count={name=>open.filter(c=>c.ward===name).length}/>
    <h2>Department workload</h2>
    <div className="tiles">{departments.filter(d=>rows.some(r=>r.department===d)).map(d=>{
      const cases=rows.filter(r=>r.department===d)

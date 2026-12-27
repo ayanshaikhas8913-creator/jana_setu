@@ -1,22 +1,29 @@
-.desk{width:100%}
-.desk h1{font-size:52px;margin:5px 0}
+/* Generated using AppDeploy UI skill */
 .desk p{max-width:none}
-.desk button,.desk select,.desk input{font:inherit;font-size:14px;padding:10px 14px;border-radius:9px}
-.desk select,.desk input{display:block;width:100%;margin:7px 0 10px;background:white;color:inherit;border:1px solid #bed1cb}
-.desk label{display:block;font-size:14px;color:#375657;margin-top:12px}
-.heading,.line,.metrics{display:flex;align-items:center;gap:16px}
+.desk button,.desk select,.desk input{font-size:14px;padding:11px 14px;border-radius:10px}
+.desk label{display:block;margin-top:12px}
+.heading,.line,.metrics{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .heading div,.line small{margin-right:auto}
-.heading button,.line button{width:auto;margin:0}
-.line button{color:#08675d;background:#eef5f2}
-.metrics button,.desk .case,.panel{background:white;color:#163739;text-align:left;border:1px solid #d3e0db}
-.metrics button{flex:1}
-.metrics strong{font-size:28px}
-.desk button[aria-pressed=true],.desk .case:hover{background:#e0f2eb;border-color:#0e7665}
-.workspace{display:grid;grid-template-columns:minmax(250px,32%) 1fr;gap:28px;margin-top:24px;align-items:start}
-.panel{padding:clamp(18px,4vw,42px);border-radius:18px;overflow-wrap:anywhere}
-.panel img{max-width:100%;border-radius:8px}
-.panel h3{font-size:17px;border-top:1px solid #dbe6e0;padding-top:18px}
-blockquote{border-left:3px solid #72b2a3;padding-left:16px;margin:12px 0}
-[role=alert]{color:#952e16}
-@media(max-width:760px){.workspace{display:block}.heading,.metrics{flex-wrap:wrap;gap:6px}.metrics button{flex-basis:40%}.panel{margin-top:20px}.workspace aside{max-height:375px;overflow:auto}}
-@media print{header,.heading,.metrics,aside,.desk>p,.actions,.line button{display:none!important}.workspace,main{display:block;margin:0;width:100%;padding:0}.panel{border:none}}
+.metrics button,.desk .case,.panel{background:var(--card);color:var(--ink);text-align:left;border:1px solid var(--line)}
+.metrics button,.desk .case{display:block;box-shadow:none}
+.metrics button{flex:1;padding:16px 20px;font-weight:600;border-radius:16px}
+.metrics strong,.case strong{display:block}
+.metrics strong{font-size:30px;margin-top:4px}
+.metrics button:nth-child(3) strong{color:#c65c24}
+.metrics button:last-child strong{color:var(--green)}
+.desk button[aria-pressed=true],.desk .case:hover{background:var(--wash);border-color:var(--green);color:var(--green)}
+.desk .case[aria-pressed=true]{box-shadow:inset 4px 0 var(--green)}
+.case small{display:block;font-size:11px}
+.case strong{font-size:16px;margin:6px 0}
+.workspace{display:grid;grid-template-columns:minmax(255px,32%) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+.workspace aside{max-height:85dvh;overflow:auto;padding:6px}
+.workspace select{margin-bottom:15px}
+.panel{padding:clamp(18px,3vw,36px);margin-top:14px}
+.panel img{max-height:340px;object-fit:contain;margin-block:10px}
+.panel h3{font-size:18px;border-top:1px solid var(--line);padding-top:18px}
+blockquote{border-left:3px solid var(--green);padding:14px 18px;margin:16px 0;border-radius:0 12px 12px 0;background:var(--bg)}
+.desk .tiles label{min-width:0}
+.heading strong{background:var(--wash);border-radius:25px;color:var(--green);font-size:14px;padding:8px 15px}
+.desk .alerts{margin-block:10px}
+@media(max-width:780px){.workspace{display:block}.heading,.metrics{gap:7px}.heading div{width:100%}.metrics button{flex-basis:42%;margin:0}.panel{margin-top:20px}.workspace aside{max-height:340px}.desk input,.desk select{font-size:16px}.heading button{padding:8px 10px;font-size:13px}.line{gap:6px}}
+@media print{.heading,.metrics,aside,.desk>p,.actions,.line button{display:none!important}.workspace,main{display:block;margin:0;width:100%;padding:0}.panel{border:none}}

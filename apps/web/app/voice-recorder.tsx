@@ -1,9 +1,11 @@
 'use client'
+import {useEnglish} from './shell'
 import {useEffect,useRef,useState} from 'react'
 import {decodeVoice,encodeVoice} from './voice'
 
 type Props={disabled:boolean,onBusy:(busy:boolean)=>void,onChange:(value?:string)=>void}
 export function VoiceRecorder({disabled,onBusy,onChange}:Props){
+ const en=useEnglish()
  const [seconds,setSeconds]=useState<number>()
  const [status,setStatus]=useState('')
  const [preview,setPreview]=useState('')
@@ -64,12 +66,12 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
    setSeconds(undefined);setStatus('');onBusy(false)
  }
  return <>
-   {seconds===undefined?<button type="button" className="sample" disabled={disabled} onClick={start}>{preview?'Record again':'Record voice complaint'}</button>:<>
-     {seconds>=0&&<button type="button" onClick={()=>stop.current()}>Stop recording · {seconds}s / 60s</button>}
-     <button type="button" className="sample" onClick={cancel}>Cancel recording</button>
+   {seconds===undefined?<button type="button" className="sample" disabled={disabled} onClick={start}>{preview?(en?'Record again':'फिर से रिकॉर्ड करें'):(en?'Record voice complaint':'आवाज़ रिकॉर्ड करें')}</button>:<>
+     {seconds>=0&&<button type="button" onClick={()=>stop.current()}>{en?'Stop recording':'रिकॉर्डिंग रोकें'} · {seconds}s / 60s</button>}
+     <button type="button" className="sample" onClick={cancel}>{en?'Cancel recording':'रिकॉर्डिंग रद्द करें'}</button>
    </>}
    <span role="status">{status}</span>
    {preview&&<><audio controls aria-label="Voice complaint playback" style={{maxWidth:'100%'}} src={preview}/>
-     <button type="button" className="sample" disabled={disabled} onClick={()=>{setPreview('');setStatus('');onChange()}}>Remove recording</button></>}
+     <button type="button" className="sample" disabled={disabled} onClick={()=>{setPreview('');setStatus('');onChange()}}>{en?'Remove recording':'रिकॉर्डिंग हटाएँ'}</button></>}
  </>
 }

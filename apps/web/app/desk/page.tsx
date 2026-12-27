@@ -4,6 +4,7 @@ import {roles,officers,factors,type Role,type Action,type Summary,type Detail} f
 import {post,date} from '../client'
 import './desk.css'
 
+import {Wards} from '../wards'
 import {StaffAlerts} from '../alerts'
 import {Camera} from './camera'
 import {Operations,describe} from './operations'
@@ -23,15 +24,15 @@ export default function Desk(){
  useEffect(()=>{
    const expire=()=>{setActor(null);setError('Session expired. Sign in again.')}
    window.addEventListener('staff-expired',expire)
-   post<{role:Role|null,sso:boolean,supabase?:CloudConfig}>('auth/me',{}).then(r=>{setCloud(r.supabase);setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Local API unavailable.')})
+   post<{role:Role|null,sso:boolean,supabase?:CloudConfig}>('auth/me',{}).then(r=>{setCloud(r.supabase);setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Unable to connect. Please reload the page.')})
    return ()=>window.removeEventListener('staff-expired',expire)
  },[])
  async function logout(){
    try{await post('auth/logout',{});setActor(null);setError('')}
    catch{setError('Sign out failed. Retry when the API is available.')}
  }
- if(actor===undefined)return <p>Checking staff access…</p>
- if(!actor&&cloud)return <CloudLogin config={cloud} onLogin={setActor}/>
+ if(actor===undefined)return <p className="skeleton">Checking staff access…</p>
+ if(!actor&&cloud)return <><section><small>INDORE · MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1><p>Sign in to manage assignments, check deadlines and review repair evidence.</p><img className="skyline" src="/indore.webp" alt=""/></section><CloudLogin config={cloud} onLogin={setActor}/></>
  if(!actor&&sso)return <section><h1>Staff access</h1><a className="button" href="/v1/auth/start">Sign in with government account</a></section>
  if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/></div>
  return <><section><small>MUNICIPAL OPERATIONS</small><h1>Staff sign in<span>.</span></h1>
@@ -99,7 +100,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
      <input type="search" placeholder="Find a case or location" aria-label="Search" value={search} onChange={e=>setSearch(e.target.value)}/>
      <select aria-label="Department" value={dept} onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(rows.map(c=>c.department))).map(d=><option key={d}>{d}</option>)}</select>
      <div className="line"><small>{filter} · {visible.length}</small><button onClick={()=>{setFilter('All');setDept('');setSearch('')}}>Show all</button></div>
-     {!loaded&&!error&&<p>Loading cases…</p>}
+     {!loaded&&!error&&<p className="skeleton">Loading cases…</p>}
      {loaded&&!visible.length&&<p>No matching cases. <a href="/">Create a report →</a></p>}
      {visible.map(c=><button key={c.code} className="case" aria-pressed={c.code===id} onClick={()=>select(c.code)}>
        <small>{c.code} · {c.score} pts</small><strong>{c.category} · {c.location}</strong>{c.state}{c.escalated&&c.state!=='Resolved'?' · Escalated':''}</button>)}
@@ -126,6 +127,13 @@ function PhotoComparison({code,round}:{code:string,round:number}){
  </details>
 }
 
+function Deadline({due}:{due:string}){
+ const [now,setNow]=useState(Date.now)
+ useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return ()=>clearInterval(id)},[])
+ const diff=Date.parse(due)-now
+ const mins=Math.ceil(Math.abs(diff)/60000)
+ return <span className={diff<0?'late':'status'}> · {Math.floor(mins/60)}h {mins%60}m {diff<0?'overdue':'left'}</span>
+}
 function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:()=>void}){
  const media=useMediaMode()
  const [vision,setVision]=useState(false)
@@ -156,7 +164,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    <h2>{c.category} · {c.location}</h2>
    <strong>{c.state} {c.escalated&&c.state!=='Resolved'?' · Escalated':''}</strong>
    <p>{c.department} · {c.owner_name||'Unassigned'}</p>
-   <p>Registered {date(c.registered_at)}<br/>Due {date(c.due_at)}</p>
+   <p>Registered {date(c.registered_at)}<br/>Due {date(c.due_at)}{c.state!=='Resolved'&&<Deadline due={c.due_at}/>}</p>
    {c.previous_code&&<p>Repeat of {c.previous_code}. Previous officer {c.excluded} excluded.</p>}
    <h3>Priority · {c.score} / 100</h3>
    {c.urgencyHint&&<p><strong>Keyword alert</strong> · {c.urgencyHint}. Confirm before changing priority.</p>}
@@ -169,8 +177,8 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    <h3>Suggested first step</h3><p>{recommendation(c.category)}</p>
    <h3>Linked reports · {c.reporters}</h3>
    {c.reports.map((r,i)=><blockquote key={i}>{r.description}<p>{r.match_reason}</p>
-     {r.latitude!==null&&r.longitude!==null&&<p>Reported location · <strong>{r.latitude.toFixed(6)}, {r.longitude.toFixed(6)}</strong></p>}{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
-   {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}{vision&&p.photo&&c.reports[0]?.photo&&<PhotoComparison code={c.code} round={p.round}/>}</div>)}
+     {r.latitude!==null&&r.longitude!==null&&<p>Reported location · <strong>{r.latitude.toFixed(6)}, {r.longitude.toFixed(6)}</strong></p>}{r.latitude!=null&&r.longitude!=null&&<details><summary>Show location in pilot area</summary><Wards point={[r.longitude,r.latitude]} selected={c.ward}/></details>}{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
+   {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<div className="comparison">{c.reports[0]?.photo&&<figure><figcaption>Original issue</figcaption><img src={c.reports[0].photo} alt="Before work"/></figure>}<figure><figcaption>Submitted repair</figcaption><img src={p.photo} alt="Submitted sample repair"/></figure></div>}{vision&&p.photo&&c.reports[0]?.photo&&<PhotoComparison code={c.code} round={p.round}/>}</div>)}
    {c.extension_reason&&<p>Pending {c.extension_hours}-hour extension · {c.extension_reason}</p>}
    {c.review&&<p>{c.review.eligible?
      `Repair confirmations · ${c.review.confirmed} of ${c.review.eligible} active reporters. Waiting for the remaining responses.`:

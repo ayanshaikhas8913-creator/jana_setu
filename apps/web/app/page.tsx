@@ -1,4 +1,6 @@
 'use client'
+import {useEnglish} from './shell'
+import {ArrowRight,Check,FilePenLine,MapPin as Marker,ShieldCheck,FileLock2,LocateFixed,Map as MapIcon,ClipboardList,RotateCcw,Camera} from 'lucide-react'
 import {MapPin,type Point} from './pin'
 import dynamic from 'next/dynamic'
 const StreetMap=dynamic(()=>import('./street-map'),{ssr:false})
@@ -11,7 +13,7 @@ import {useState,useRef,useEffect} from 'react'
 import {categories,indoreWards,type Reply} from '../../../packages/contracts/intake'
 
 const sample='सड़क पर बड़ा गड्ढा है'
-const labels=['Consent','Issue','Location','Receipt']
+const hiCategories=['सड़क','जल आपूर्ति','सफ़ाई','स्ट्रीट लाइट','सीवर','पार्क','यातायात','बिजली','सार्वजनिक भवन','अन्य']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
   const [mode,setMode]=useState({spatial:false,vision:false,groqCategories:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
@@ -25,7 +27,15 @@ export default function Home(){
     catch{setService('offline')}
   }
   useEffect(()=>{void connect()},[])
-  const [english,setEnglish]=useState(false)
+  const english=useEnglish()
+  const t=(en:string,hi:string)=>english?en:hi
+  const labels=english?['Consent','Issue','Location','Receipt']:['सहमति','समस्या','स्थान','रसीद']
+  const title=useRef<HTMLHeadingElement>(null)
+  function optionName(value:string){
+    if(english)return value
+    if(value==='Yes'||value==='No')return value==='Yes'?'हाँ':'नहीं'
+    return hiCategories[categories.findIndex(c=>c===value)]||value
+  }
   const [reply,setReply]=useState(initial)
   const [text,setText]=useState('')
   const [error,setError]=useState('')
@@ -50,6 +60,11 @@ export default function Home(){
   const session=useRef('')
   const pending=useRef<{message:string,input:string}> (undefined)
   const {step,place,category}=reply
+  useEffect(()=>{
+    if(step==='consent')return
+    title.current?.focus({preventScroll:true})
+    document.getElementById('wizard')?.scrollIntoView({block:'start'})
+  },[step])
   const index=step==='done'?3:step==='consent'?0:step==='location'||step==='locate'?2:1
   const prompt={
     consent:'क्या हम इस डेमो के लिए आपकी शिकायत सेव कर सकते हैं?',
@@ -118,36 +133,47 @@ export default function Home(){
     }catch{setError('Message not confirmed. Retry the same message.')}
     finally{setBusy(false)}
   }
-  const options=step==='select'&&hint?[hint,...categories.filter(c=>c!==hint)]:step==='select'?categories:step==='locate'?(mode.hosted?[]:indoreWards):step==='consent'?['Yes, start demo']:['Yes','No']
-  return <>
-    <section><small>INDORE · MADHYA PRADESH</small><h1>Report a <br/>local issue<span>.</span></h1>
-      <p>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'Describe a fictional problem in Hindi or English and follow the repair from your inbox.':'Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.'}</p>
-      <ol>{labels.map((label,i)=><li key={label} aria-current={i===index?'step':undefined} className={i<=index?'active':''}>{label}</li>)}</ol>
-      <svg viewBox="0 0 420 130" aria-hidden="true"><path fill="#c7e0d8" d="M0 99V69h34V43h27v27h31V54h36v45h168V53h28V35h29v46h19V59h26v40Z"/><circle cx="251" cy="43" r="30" fill="#ffb86b"/><g stroke="#11685e" strokeWidth="4" fill="none"><path d="M0 91H420M102 99V19M308 99V19M0 89Q61 81 102 26Q205 144 308 26Q346 79 420 89M10 106H410M61 118H190M212 118H373"/><path strokeWidth="2" d="M71 59V91M47 74V91M130 53V91M160 74V91M250 74V91M280 53V91M342 61V91M368 76V91"/></g></svg>
+  const options=step==='select'?(hint?[hint,...categories.filter(c=>c!==hint)]:categories):step==='locate'?(mode.hosted?[]:indoreWards):['Yes','No']
+  return <div className={'reportPage '+(step==='consent'?'intro':'inProgress')}>
+    <section className="hero">
+      <small className="eyebrow"><Marker size={16} aria-hidden/>{t('Indore, Madhya Pradesh','इंदौर, मध्य प्रदेश')}</small>
+      <h1>{t('Report a','स्थानीय समस्या')} <br/><em>{t('local issue','दर्ज करें')}</em><span className="dot">.</span></h1>
+      <p>{t('Tell us what needs fixing in your neighbourhood. Track progress and confirm the repair.','अपने क्षेत्र की समस्या बताएं, काम की प्रगति देखें और मरम्मत की पुष्टि करें।')}</p>
+      <img className="skyline" src="/indore.webp" width="1774" height="887" fetchPriority="high" alt={t('Rajwada Palace and the streets of Indore','इंदौर का राजवाड़ा महल')}/>
     </section>
-    <article><div className="bar">JanaSetu <button className="lang" onClick={()=>setEnglish(!english)}>{english?'हिन्दी':'English'}</button></div>
-    <div className="body">
-      <small>STEP {index+1} OF 4 · {labels[index].toUpperCase()}</small>
-      <div aria-live="polite"><h2 lang={english?'en':'hi'}>{english?translated:prompt}</h2>
-      {category&&<p>Category <strong>{category}</strong></p>}
-      {place&&<p>Location <strong>{place}</strong></p>}</div>
-      {step==='locate'&&<p>Indore pilot · {indoreWards.join(' · ')}</p>}
-      {step==='locate'&&mode.spatial&&<><label>Issue coordinates<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
-       <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(!showMap)}>{showMap?'Close map':'Choose on OpenStreetMap'}</button>
-       {showMap?<StreetMap coords={coords} onSelect={setCoords}/>:<small>Opening the map shares the displayed area with OpenStreetMap. You can also type coordinates.</small>}
-       <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>Find ward</button>
-       <button disabled={busy} onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.'))}>Use current location</button></>}
+    <article id="wizard" className="wizard">
+      <div className="bar"><FilePenLine size={21}/>{t('New report','नई शिकायत')}<b>{t('Step','चरण')} {index+1} {t('of','/')} 4</b></div>
+      <ol className="steps">{labels.map((label,i)=><li key={i} aria-current={i===index?'step':undefined} className={i<=index?'active':''}><span>{i<index||step==='done'?<Check size={15}/>:i+1}</span>{label}</li>)}</ol>
+      <div className="body">
+      <div aria-live="polite">
+      {step==='consent'&&<div className="shield"><ShieldCheck size={31}/></div>}
+      <h2 ref={title} tabIndex={-1} lang={english?'en':'hi'}>{step==='consent'?t('Before you begin','शुरू करने से पहले'):english?translated:prompt}</h2>
+      {category&&<p>{t('Category','श्रेणी')} <strong>{optionName(category)}</strong></p>}
+      {place&&<p>{t('Location','स्थान')} <strong>{place}</strong></p>}</div>
+      {step==='locate'&&<p>{t('Indore pilot','इंदौर पायलट')} · {indoreWards.join(' · ')}</p>}
+      {step==='locate'&&mode.spatial&&<><label>{t('Issue coordinates','स्थान के निर्देशांक')}<input type="text" placeholder="Latitude, longitude" value={coords} onChange={e=>setCoords(e.target.value)}/></label>
+       <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(!showMap)}><MapIcon size={18}/>{showMap?t('Close map','नक्शा बंद करें'):t('Choose on map','नक्शे पर चुनें')}</button>
+       {showMap?<StreetMap coords={coords} onSelect={setCoords}/>:<small>{t('Opening the map shares the displayed area with OpenStreetMap. You can also type coordinates.','नक्शा खोलने पर दिखाया गया क्षेत्र OpenStreetMap से साझा होगा। आप निर्देशांक भी भर सकते हैं।')}</small>}
+       <button disabled={busy||!coords} onClick={()=>send('gps:'+coords)}>{t('Find ward','वार्ड खोजें')}</button>
+       <button disabled={busy} className="sample" onClick={()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setCoords(p.coords.latitude+','+p.coords.longitude),()=>setWarning('Location unavailable. Enter coordinates instead.')):setWarning('Location unavailable. Use the map instead.')}><LocateFixed size={18}/>{t('Use current location','वर्तमान स्थान चुनें')}</button></>}
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
       {step==='location'&&(photo||clip)&&<><p>{[photo&&'Photo',clip&&'Recording'].filter(Boolean).join(' + ')} ready for staff review.</p>
         {mediaOnly?<p>This report has no written description. Start over to replace the files.</p>:<button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>Remove attachments</button>}</>}
-      {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile or link another device in My reports to review repairs or request withdrawal.</p>}
-      {step==='consent'&&mode.groqCategories&&<p>JanaSetu may send a limited list of civic keywords to Groq for a category suggestion.</p>}
+      {step==='consent'&&<>
+        <p>{t('This Indore pilot is for fictional reports only.','यह इंदौर के लिए एक पायलट है। केवल काल्पनिक जानकारी और नमूना फ़ोटो का उपयोग करें।')}</p>
+        <div className="notes">
+          <div><FileLock2 size={19}/>{t('You agree to save this report on the pilot server.','आगे बढ़ने पर आप अपनी नमूना शिकायत पायलट सर्वर पर सहेजने की अनुमति देते हैं।')}</div>
+          <div><ClipboardList size={19}/>{t('Track it or request withdrawal in My reports.','इस डिवाइस पर मेरी रिपोर्ट से स्थिति देखें या शिकायत वापस लेने का अनुरोध करें।')}</div>
+        </div>
+      </>}
+      {step==='describe'&&mode.groqCategories&&<p>{t('Only civic keywords may be sent to Groq for a category suggestion.','श्रेणी के सुझाव के लिए केवल नागरिक सेवाओं से जुड़े शब्द Groq को भेजे जा सकते हैं।')}</p>}
       {hint&&photo&&['describe','select','category'].includes(step)&&<p role="status">Photo suggestion · <strong>{hint}</strong>. Check the category before confirming.</p>}
       {warning&&<p role="alert">{warning}</p>}
-      {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
+      {service==='loading'?<p role="status" className="skeleton">{t('Connecting to JanaSetu…','जनसेतु से जुड़ रहे हैं…')}</p>:service==='offline'?<><p role="alert">{t('The reporting service is unavailable.','सेवा उपलब्ध नहीं है।')}</p><button onClick={connect}>{t('Reconnect','फिर से जुड़ें')}</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>{t('Retry','फिर कोशिश करें')}</button></>:step==='consent'?<><button className="start" onClick={()=>send('Yes')} disabled={busy}>{busy?t('Starting…','शुरू हो रहा है…'):t('Agree and start','सहमत हूँ, शुरू करें')} <ArrowRight size={20}/></button>
+        <a className="past" href="/reports">{t('Already reported an issue?','पहले से शिकायत दर्ज है?')} <strong>{t('My reports','मेरी रिपोर्ट')}</strong></a></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>{t('Track complaint','स्थिति देखें')} <ArrowRight size={18}/></a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
-        <textarea aria-label="Describe a fictional issue" placeholder="Type a sample issue…" maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
-        {mode.media!=='disabled'&&<><MediaNotice mode={mode.media}/><label>Optional sample photo (JPEG or PNG, up to 4 MB)
+        <textarea aria-label="Describe a fictional issue" placeholder={t("What needs fixing?","समस्या का वर्णन करें…")} maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
+        {mode.media!=='disabled'&&<><MediaNotice mode={mode.media}/><label><Camera size={17}/> {t('Add a sample photo','नमूना फ़ोटो जोड़ें')} · JPEG / PNG, 4 MB
           <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
             const file=e.target.files?.[0]
             setWarning('');setPhoto(undefined);setHint('')
@@ -165,21 +191,21 @@ export default function Home(){
         </>}
         {clip&&mode.speechProvider&&<>
           <p>{mode.speechProvider==='local'?'Whisper runs on the local JanaSetu server.':'Transcription sends this audio to Groq Whisper.'} Use fictional samples only. {!dictation&&'Remove the recording after applying the text to submit just the description.'}</p>
-          <label>Spoken language<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
-            <option value="">Detect automatically</option><option value="hi">हिन्दी</option><option value="en">English</option>
+          <label>{t('Spoken language','बोली गई भाषा')}<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
+            <option value="">{t('Detect automatically','अपने आप पहचानें')}</option><option value="hi">हिन्दी</option><option value="en">English</option>
           </select></label>
           <button type="button" disabled={busy} onClick={speech}>{transcribing?'Transcribing…':mode.speechProvider==='local'?'Transcribe locally':'Send audio to Groq for transcription'}</button>
-          {transcript!==undefined&&<><label>Review transcript<textarea disabled={busy} value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
-          <button type="button" disabled={busy||!transcript.trim()||transcript.length>500} onClick={()=>setText(transcript.trim())}>Use as description · {transcript.length}/500</button></>}
+          {transcript!==undefined&&<><label>{t('Review transcript','लिखा हुआ विवरण जाँचें')}<textarea disabled={busy} value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
+          <button type="button" disabled={busy||!transcript.trim()||transcript.length>500} onClick={()=>setText(transcript.trim())}>{t('Use as description','विवरण में जोड़ें')} · {transcript.length}/500</button></>}
         </>}
         {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/>{mode.vision&&<>
-          <p>Optional check · Cloudmersive scans the photo and Cloudflare AI suggests a category. Use fictional images without faces or private details.</p>
-          <button type="button" disabled={busy} onClick={analyze}>Check photo with AI</button>
-        </>}<button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
-        <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
-        <button disabled={busy||(!text.trim()&&(dictation||!clip)&&!photo)}>Send →</button>
-      </form>:options.map(option=><button disabled={busy} key={option} onClick={()=>send(step==='consent'?'Yes':option)}>{option}</button>)}
-      {step!=='consent'&&<a className="reset" href="/">Start over</a>}
+          <p>{t('Optional check · Cloudmersive scans the photo and Cloudflare AI suggests a category. Use fictional images without faces or private details.','वैकल्पिक जाँच · Cloudmersive फ़ोटो स्कैन करेगा और Cloudflare AI श्रेणी सुझाएगा। केवल नमूना फ़ोटो चुनें जिनमें चेहरे या निजी जानकारी न हों।')}</p>
+          <button type="button" disabled={busy} onClick={analyze}>{t('Check photo with AI','एआई से फ़ोटो जाँचें')}</button>
+        </>}<button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>{t('Remove photo','फ़ोटो हटाएँ')}</button></>}
+        <button className="sample" type="button" onClick={()=>setText(sample)}>{t('Try','उदाहरण')} “{sample}”</button>
+        <button disabled={busy||(!text.trim()&&(dictation||!clip)&&!photo)}>{busy?t('Sending…','भेज रहे हैं…'):t('Continue','आगे बढ़ें')} <ArrowRight size={18}/></button>
+      </form>:<div className={step==='select'?'choices':'answers'}>{options.map(option=><button disabled={busy} key={option} onClick={()=>send(option)}>{optionName(option)}</button>)}</div>}
+      {step!=='consent'&&<a className="reset" href="/"><RotateCcw size={15}/>{t('Start over','फिर से शुरू करें')}</a>}
     </div></article>
-  </>
+  </div>
 }

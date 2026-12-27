@@ -1,5 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {Inbox,RefreshCw} from 'lucide-react'
+import {useEnglish} from '../shell'
 import {PushSettings} from '../alerts'
 import {ReportLink} from './link'
 import {post,date} from '../client'
@@ -7,6 +9,7 @@ import type {Notice} from '../../../../packages/contracts/operations'
 
 type Item=Notice & {token:string,session:string}
 export default function Reports(){
+ const en=useEnglish()
  const [items,setItems]=useState<Item[]>([])
  const [ready,setReady]=useState(false)
  const [error,setError]=useState(false)
@@ -42,13 +45,13 @@ export default function Reports(){
  },[refresh])
  const visible=items.filter(i=>filter==='All'||(filter==='Unread'?i.unread>0:i.needs_vote))
  return <div className="hub">
-   <small>PRIVATE INBOX · THIS BROWSER</small><h1>My reports<span>.</span></h1>
-   <p>Updates refresh every 15 seconds. To use a second device, generate a private code under the report on your first device.</p>
+   <small>{en?'PRIVATE INBOX · THIS BROWSER':'निजी इनबॉक्स · यह ब्राउज़र'}</small><h1>{en?'My reports':'मेरी रिपोर्ट'}<span>.</span></h1>
+   <p>{en?'Updates refresh every 15 seconds. Use a private code to link a report from another device.':'हर 15 सेकंड में अपडेट देखें। दूसरे डिवाइस से रिपोर्ट जोड़ने के लिए निजी कोड का उपयोग करें।'}</p>
    <ReportLink/>
-   <div className="tabs">{['All','Unread','Needs feedback'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}<button onClick={()=>reload(n=>n+1)}>Refresh</button></div>
-   {error&&<p role="alert">Some reports could not be loaded. Check the local API and refresh.</p>}
-   {!ready&&!error&&<p>Checking updates…</p>}
-   {ready&&!visible.length&&<div className="tile"><h2>{items.length?'Nothing here yet':'No saved reports'}</h2><a href="/">Report a local issue →</a></div>}
+   <div className="tabs">{['All','Unread','Needs feedback'].map((f,i)=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{en?f:['सभी','अपठित','प्रतिक्रिया'][i]}</button>)}<button onClick={()=>reload(n=>n+1)}><RefreshCw size={16}/>{en?'Refresh':'अपडेट करें'}</button></div>
+   {error&&<p role="alert">Some reports could not be loaded. Check your connection and refresh.</p>}
+   {!ready&&!error&&<p className="skeleton">Checking updates…</p>}
+   {ready&&!visible.length&&<div className="tile blank"><Inbox size={32}/><h2>{en?(items.length?'Nothing here yet':'No saved reports'):'कोई रिपोर्ट नहीं मिली'}</h2><a href="/">{en?'Report a local issue':'समस्या दर्ज करें'} →</a></div>}
    <div className="tiles">{visible.map(r=><div key={r.session} className="tile">
      <small>{r.code} · {r.ward}</small>
      <h2>{r.category}</h2><strong>{r.state}</strong>
@@ -57,11 +60,12 @@ export default function Reports(){
      <PushSettings session={r.session}/>
      <ReportLink session={r.session}/>
      <Rights session={r.session}/>
-     <a className="button" href={'/track#'+r.token} onClick={()=>sessionStorage.setItem('activeReporter',r.session)}>{r.needs_vote?'Review repair':'View timeline'} →</a>
+     <a className="button" href={'/track#'+r.token} onClick={()=>sessionStorage.setItem('activeReporter',r.session)}>{r.needs_vote?(en?'Review repair':'मरम्मत की समीक्षा करें'):(en?'View timeline':'प्रगति देखें')} →</a>
    </div>)}</div>
  </div>
 }
 function Rights({session}:{session:string}){
+ const en=useEnglish()
  const [message,set]=useState('')
  async function request(action:string){
    try{
@@ -75,11 +79,11 @@ function Rights({session}:{session:string}){
      }else set(result.state)
    }catch{set('Unable to process request.')}
  }
- return <details><summary>Privacy options</summary>
-   <button className="sample" onClick={()=>request('export')}>Download my report details</button>
+ return <details><summary>{en?'Privacy options':'गोपनीयता विकल्प'}</summary>
+   <button className="sample" onClick={()=>request('export')}>{en?'Download my report details':'रिपोर्ट डाउनलोड करें'}</button>
    <p>Withdrawal requests stop future channel updates and send a redaction request to a supervisor.</p>
-   <button onClick={()=>request('withdraw')}>Request withdrawal</button>
-   <button className="sample" onClick={()=>request('status')}>Check request status</button>
+   <button onClick={()=>request('withdraw')}>{en?'Request withdrawal':'वापसी का अनुरोध करें'}</button>
+   <button className="sample" onClick={()=>request('status')}>{en?'Check request status':'अनुरोध की स्थिति देखें'}</button>
    <p role="status">{message}</p>
  </details>
 }

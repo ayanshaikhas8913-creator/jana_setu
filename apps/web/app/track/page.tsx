@@ -4,9 +4,11 @@ import type {Tracking} from '../../../../packages/contracts/intake'
 import type {Timeline} from '../../../../packages/contracts/work'
 import {MediaNotice,useMediaMode} from '../clip'
 import {preview} from '../photo'
+import {useEnglish} from '../shell'
 import {date,post} from '../client'
 
 export default function Track(){
+ const english=useEnglish()
  const media=useMediaMode()
  const [data,setData]=useState<Tracking>()
  const [historyData,setTimeline]=useState<Timeline>()
@@ -64,8 +66,8 @@ export default function Track(){
    }catch(e){setError(photo?(e as Error).message:'Unable to confirm. Refresh to check the latest status.')}
    finally{setBusy(false)}
  }
- return <><section><small>PUBLIC TRACKING</small><h1>Complaint <br/>status<span>.</span></h1>
-   <p>Anyone with the link can see the status. To review a repair, use the original browser or link another device in My reports.</p>
+ return <><section><small>{english?'PUBLIC TRACKING':'सार्वजनिक स्थिति'}</small><h1>{english?'Report status':'शिकायत की स्थिति'}<span>.</span></h1>
+   <p>{english?'Anyone with the link can see the status. Review repairs from the original browser or a linked device.':'लिंक वाला कोई भी व्यक्ति स्थिति देख सकता है। मरम्मत की समीक्षा मूल ब्राउज़र या लिंक किए डिवाइस से करें।'}</p><a href="/reports">{english?'My reports':'मेरी रिपोर्ट'} →</a>
    {sessions.length>1&&<label>Saved report <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
    {historyData?.repair&&<div className="tile">
      <small>REPAIR · ATTEMPT {historyData.round}</small>
@@ -92,10 +94,10 @@ export default function Track(){
    {data?<><small>{data.ward}</small><h2>{data.state} · {data.category}</h2>
      <p>Department <strong>{data.department}</strong></p>
      <p>Due <strong>{date(data.due_at)}</strong></p>
-     {historyData?.events.map((event,i)=><p key={i}><strong>{event.kind}</strong>{date(event.at)}</p>)}
+     <ol className="timeline">{historyData?.events.map((event,i)=><li key={i}><strong>{event.kind}</strong>{date(event.at)}</li>)}</ol>
      <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopy('Copied')}catch{setCopy('Copy unavailable')}}}>{copy}</button>
    </>:!error&&<p>Checking link…</p>}
-   <button className="sample" onClick={()=>reload(x=>x+1)}>Refresh status</button>
-   <a className="reset" href="/">New complaint</a>
+   <button className="sample" onClick={()=>reload(x=>x+1)}>{english?'Refresh status':'स्थिति अपडेट करें'}</button>
+   <a className="reset" href="/">{english?'New report':'नई शिकायत'}</a>
  </div></article></>
 }

@@ -1,7 +1,9 @@
 import {useState} from 'react'
+import {useEnglish} from '../shell'
 import {post} from '../client'
 
 export function ReportLink({session}:{session?:string}){
+ const en=useEnglish()
  const [code,setCode]=useState('')
  const [busy,setBusy]=useState(false)
  const [message,setMessage]=useState('')
@@ -28,15 +30,15 @@ export function ReportLink({session}:{session?:string}){
    }finally{setBusy(false)}
  }
  return <details>
-   <summary>{session?'Link another device':'Enter a code from another device'}</summary>
-   <p>Only use a trusted device. Both devices keep access to this report, including feedback, export and withdrawal. Cancelling only stops an unused code.</p>
+   <summary>{session?(en?'Link another device':'दूसरा डिवाइस जोड़ें'):(en?'Enter a code from another device':'दूसरे डिवाइस का कोड डालें')}</summary>
+   <p>{en?'Only use a trusted device. Both devices keep access to this report, including feedback, export and withdrawal. Cancelling only stops an unused code.':'केवल भरोसेमंद डिवाइस चुनें। दोनों डिवाइस पर प्रतिक्रिया, डाउनलोड और वापसी की सुविधा रहेगी। केवल अप्रयुक्त कोड रद्द हो सकता है।'}</p>
    {session?<div>
      {code&&<p role="status"><strong>{code.match(/.{4}/g)?.join(' ')}</strong><br/>Enter once in My reports on your other device within 10 minutes. Keep this code private.</p>}
      <button disabled={busy} onClick={()=>submit()}>{code?'Replace code':'Generate code'}</button>
      {code&&<button disabled={busy} onClick={()=>submit(true)}>Cancel unused code</button>}
    </div>:<form onSubmit={e=>{e.preventDefault();void submit()}}>
-     <label>Private report code <input required autoComplete="off" spellCheck={false} maxLength={32} value={code} onChange={e=>setCode(e.target.value)}/></label>
-     <button disabled={busy||!/^[a-f0-9]{20}$/i.test(code.replace(/[\s-]/g,''))}>Link report</button>
+     <label>{en?'Private report code':'निजी रिपोर्ट कोड'} <input required autoComplete="off" spellCheck={false} maxLength={32} value={code} onChange={e=>setCode(e.target.value)}/></label>
+     <button disabled={busy||!/^[a-f0-9]{20}$/i.test(code.replace(/[\s-]/g,''))}>{en?'Link report':'रिपोर्ट जोड़ें'}</button>
    </form>}
    <p role="status">{message}</p>
  </details>

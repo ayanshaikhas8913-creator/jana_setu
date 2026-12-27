@@ -1,5 +1,6 @@
 import './style.css'
-export const metadata={title:'JanaSetu · Indore',referrer:'no-referrer'}
+import {Shell} from './shell'
+export const metadata={title:'JanaSetu · Indore',description:'Report neighbourhood issues in the Indore pilot, track progress and review repairs.',referrer:'no-referrer',icons:{icon:'/icon.svg',apple:'/icon-192.png'}}
 export default function Layout({children}:{children:React.ReactNode}){
-  return <html lang="en"><body><header><a href="/">Jana<span>Setu</span></a><nav><a href="/">Report</a><a href="/reports">My reports</a><a href="/overview">City overview</a><a href="/desk">Staff desk</a></nav><small>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'INDORE PREVIEW':'INDORE DEMO'}</small></header><main>{children}</main></body></html>
+  return <html lang="en"><body><Shell>{children}</Shell></body></html>
 }

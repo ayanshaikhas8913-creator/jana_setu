@@ -1,4 +1,5 @@
 'use client'
+import {useEnglish} from './shell'
 import {useState,useEffect} from 'react'
 import {post,type MediaMode} from './client'
 
@@ -9,14 +10,16 @@ export function useMediaMode(){
 }
 
 export function MediaNotice({mode}:{mode:MediaMode}){
- if(mode==='cloudmersive')return <p>Submitting a file sends it to Cloudmersive for malware scanning. Use fictional samples only. Leave files out to skip this transfer.</p>
+ const en=useEnglish()
+ if(mode==='cloudmersive')return <p>{en?'Cloudmersive scans files for malware. Use samples only, or skip attachments to avoid this transfer.':'फ़ाइलें जाँच के लिए Cloudmersive को भेजी जाएँगी। केवल नमूना फ़ाइलें चुनें या यह चरण छोड़ दें।'}</p>
  if(mode==='demo')return <p>Local demo without malware scanning. Use trusted sample files only.</p>
  return null
 }
 
 export function ClipInput({onChange,disabled,onBusy}:{onChange:(clip?:string)=>void,disabled:boolean,onBusy:(value:boolean)=>void}){
+ const en=useEnglish()
  const [status,setStatus]=useState('')
- return <><label>Voice note or video · up to 3 MB and 60 seconds
+ return <><label>{en?'Voice note or video · up to 3 MB and 60 seconds':'आवाज़ या वीडियो · अधिकतम 3 MB और 60 सेकंड'}
   <input type="file" accept=".mp3,.wav,.ogg,.webm,.mp4,.m4a" disabled={disabled} onChange={e=>{
     const file=e.target.files?.[0]
     e.target.value=''
