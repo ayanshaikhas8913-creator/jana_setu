@@ -27,3 +27,56 @@ blockquote{border-left:3px solid var(--green);padding:14px 18px;margin:16px 0;bo
 .desk .alerts{margin-block:10px}
 @media(max-width:780px){.workspace{display:block}.heading,.metrics{gap:7px}.heading div{width:100%}.metrics button{flex-basis:42%;margin:0}.panel{margin-top:20px}.workspace aside{max-height:340px}.desk input,.desk select{font-size:16px}.heading button{padding:8px 10px;font-size:13px}.line{gap:6px}}
 @media print{.heading,.metrics,aside,.desk>p,.actions,.line button{display:none!important}.workspace,main{display:block;margin:0;width:100%;padding:0}.panel{border:none}}
+.office{display:grid;grid-template-columns:216px minmax(0,1fr);gap:26px}
+.rail{border-right:1px solid var(--line);padding-right:16px}
+.rail button{display:flex;justify-content:flex-start;background:transparent;color:var(--muted);margin:5px 0;font-size:14px;white-space:nowrap}
+.rail button:hover{background:var(--wash);color:var(--green)}
+.office .rail button[aria-pressed=true]{color:white;background:var(--primary)}
+.staffID{display:flex;align-items:center;gap:10px;padding:12px 6px 22px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.staffID svg{background:var(--wash);color:var(--green);padding:9px;box-sizing:content-box;border-radius:50%}
+.staffID span{display:block;color:var(--muted);font-size:13px}
+.office .heading select,.reportControls select{width:auto;max-width:200px;margin:0}
+.office .alerts{border:0;margin:0 0 10px 0}
+.officeCard{padding:21px;min-width:0;margin-bottom:18px}
+.officeCard h2 svg{color:var(--green);margin-right:8px}
+.workStats,.dashGrid,.reportControls,.downloads,.splitChart,.keyRow{display:flex;align-items:center;gap:14px}
+.workStats{margin-bottom:18px}
+.workStats button{background:var(--card);border-color:var(--line);color:var(--muted);justify-content:flex-start;gap:13px;font-weight:600;margin:0;padding:20px;text-align:left}
+.workStats button:hover{border-color:var(--green)}
+.workStats strong{display:block;font-size:26px;color:var(--ink)}
+.workStats svg{background:var(--wash);color:var(--green);padding:10px;border-radius:10px;box-sizing:content-box}
+.workStats button:nth-child(2) svg{color:#235caf;background:#e4efff}
+.workStats button:nth-child(3) svg{color:#af451c;background:#fff0dd}
+.workStats button:last-child svg{color:#7546ca;background:#f1ecff}
+.dashGrid{align-items:stretch;gap:18px}
+.dashGrid section{flex:1}
+.dashGrid .wardMap{gap:12px}
+.dashGrid .wardMap svg{width:42%;max-height:195px}
+.dashGrid .wardMap>div{flex:1 1 152px}
+.dashGrid .wardMap button{padding:7px 9px;font-size:13px;min-height:36px}
+.dashGrid .wardMap h3{margin:0 0 12px;font-size:16px}
+.splitChart{padding:22px 0;flex-wrap:wrap;gap:22px;justify-content:center}
+.ring{display:grid;place-items:center;width:132px;height:132px;border-radius:50%}
+.ring b{background:var(--card);display:grid;place-items:center;border-radius:50%;width:72%;height:72%;font-size:24px}
+.splitChart>div+div{flex:1 1 130px}
+.keyRow{gap:8px;font-size:13px;margin:5px 0}
+.keyRow i{border-radius:50%;height:10px;width:10px}
+.keyRow strong{margin-left:auto}
+.tableScroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:13px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:12px;color:var(--muted)}
+.tableScroll button,.officeCard .rowTitle button{background:none;color:var(--green);padding:0;min-height:30px;margin:0;width:auto;font-size:13px}
+.tableScroll button:hover,.officeCard .rowTitle button:hover{text-decoration:underline}
+.tag{font-size:12px;border-radius:14px;padding:5px 9px;font-weight:650}
+.ongoing{background:#e7f0ff;color:#1851a3}.good{background:var(--wash);color:var(--green)}.urgent{background:#fff1e8;color:#a83913}
+.reportControls{flex-wrap:wrap;margin-bottom:20px}
+.downloads{margin-left:auto}.downloads button{margin:0;white-space:nowrap}
+.office .workspace{gap:16px}
+.office .panel{padding:24px}
+.office .panel .actions{background:var(--bg);padding:16px;margin-top:18px;border-radius:12px}
+.actions h3:first-child{border:0;padding:0;margin-top:0}
+@media(max-width:1140px){.office{display:block}.rail{display:flex;overflow:auto;gap:6px;align-items:center;border:none;margin:0 0 22px;padding:0 0 6px}.staffID{padding:0;min-width:155px;margin:0;border:0}.rail button{width:auto;flex-shrink:0}.office .workStats button{padding:12px}}
+@media(max-width:820px){.dashGrid{display:block}.workStats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.officeCard,.office .panel{padding:16px}.workStats button{font-size:13px;gap:8px}.office .heading div{width:100%}.staffID{display:none}.office .heading h1{margin:2px 0}.office .workStats button{padding:12px 8px}.reportControls select{width:100%;max-width:none}.downloads{margin:0}.office .heading select{font-size:14px;width:auto}.rail button{padding:9px 10px}.shell[data-path="/desk"] main:has(.office){width:92%}}
+@media(max-width:380px){.workStats svg{display:none}}
+@media print{.rail,.reportControls,.alerts,.office .heading button{display:none}.office,.tableScroll{display:block;overflow:visible}table{white-space:normal;font-size:11px}th,td{padding:4px}}

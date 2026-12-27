@@ -1,4 +1,5 @@
 import './style.css'
+import './portal.css'
 import {Shell} from './shell'
 export const metadata={title:'JanaSetu · Indore',description:'Report neighbourhood issues in the Indore pilot, track progress and review repairs.',referrer:'no-referrer',icons:{icon:'/icon.svg',apple:'/icon-192.png'}}
 export default function Layout({children}:{children:React.ReactNode}){

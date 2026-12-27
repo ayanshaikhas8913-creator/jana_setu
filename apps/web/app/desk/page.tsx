@@ -4,6 +4,9 @@ import {roles,officers,factors,type Role,type Action,type Summary,type Detail} f
 import {post,date} from '../client'
 import './desk.css'
 
+import {Dashboard,CaseTable,Export} from './dashboard'
+import {LayoutDashboard,Inbox,ChartColumn,FileSpreadsheet,RefreshCw,LogOut,UserRound} from 'lucide-react'
+import {indoreWards} from '../../../../packages/contracts/intake'
 import {Wards} from '../wards'
 import {StaffAlerts} from '../alerts'
 import {Camera} from './camera'
@@ -53,7 +56,9 @@ export default function Desk(){
    </form></article></>
 }
 function Queue({role,logout}:{role:Role,logout:()=>void}){
- const [insights,setInsights]=useState(false)
+ const [view,setView]=useState('Dashboard')
+ const [ward,choose]=useState('')
+ const [period,periodChange]=useState('')
  const [rows,setRows]=useState<Summary[]>([])
  const [selected,select]=useState('')
  const [detail,setDetail]=useState<Detail>()
@@ -73,40 +78,54 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    }).catch(()=>{if(active)setError('Cannot load the queue. Please refresh.')})
    return ()=>{active=false}
  },[role,refresh])
- const visible=rows.filter(c=>(!dept||dept===c.department)&&
+ const scoped=rows.filter(r=>!ward||r.ward===ward)
+ const visible=scoped.filter(c=>(!dept||dept===c.department)&&
    (filter==='All'||(filter==='Open'?c.state!=='Resolved':filter==='Escalated'?c.escalated&&c.state!=='Resolved':filter==='Review'?c.state==='Evidence review'||c.extension_reason:c.state===filter))&&
    [c.code,c.location,c.category,c.description].join(' ').toLowerCase().includes(search.toLowerCase()))
  const id=visible.find(c=>c.code===selected)?.code||visible[0]?.code
  useEffect(()=>{
-   if(!loaded||!id)return
+   if(!loaded||!id||view!=='Case queue')return
    let active=true
    setDetail(undefined)
    post<Detail>('demo/queue',{role,code:id}).then(c=>{if(active)setDetail(c)}).catch(()=>{if(active)setError('Refresh to reload case details.')})
    return ()=>{active=false}
- },[role,id,loaded,refresh])
- const open=rows.filter(c=>c.state!=='Resolved')
- return <div className="desk">
-   <div className="heading"><div><small>MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1></div>
-   <strong>{role}</strong><button onClick={logout}>Sign out</button>
-   <button onClick={()=>reload(refresh+1)}>Refresh</button></div>
-   <p>Indore pilot · Use fictional cases only. Sign out to change accounts.</p>
-   {(role==='Dispatcher'||role==='Supervisor')&&<div className="tabs"><button aria-pressed={!insights} onClick={()=>setInsights(false)}>Case queue</button><button aria-pressed={insights} onClick={()=>setInsights(true)}>Insights & policies</button></div>}
-   <StaffAlerts role={role} open={code=>{setInsights(false);setDept('');setSearch('');setFilter('All');select(code);reload(n=>n+1)}}/>
-   {insights?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
-   <div className="metrics">{[['Open',open.length],['Review',open.filter(c=>c.state==='Evidence review'||c.extension_reason).length],['Escalated',open.filter(c=>c.escalated).length],['Resolved',rows.length-open.length]].map(([label,n])=>
-     <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(String(label))}>{label}<strong>{n}</strong></button>)}</div>
+ },[role,id,loaded,refresh,view])
+ const open=scoped.filter(c=>c.state!=='Resolved')
+ const reportRows=scoped.filter(c=>(!dept||c.department===dept)&&(!period||Date.parse(c.registered_at)>=Date.now()-Number(period)*86400000))
+ function showQueue(scope:string,code=''){
+   setDept('');setSearch('');setFilter(scope);select(code);setView('Case queue')
+ }
+ const sections=[['Dashboard',LayoutDashboard],['Case queue',Inbox],['Reports',FileSpreadsheet],['Insights & policies',ChartColumn]] as const
+ const departmentPicker=<select aria-label="Department" value={dept} onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(rows.map(c=>c.department))).map(d=><option key={d}>{d}</option>)}</select>
+ return <div className="office">
+   <aside className="rail">
+     <div className="staffID"><UserRound size={22}/><div><strong>{role}</strong><span>Indore pilot</span></div></div>
+     {sections.map(([name,Icon])=>name==='Insights & policies'&&role!=='Dispatcher'&&role!=='Supervisor'?null:<button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setDept('')}}><Icon size={18}/>{name}</button>)}
+     <button onClick={logout}><LogOut size={17}/>Sign out</button>
+   </aside>
+   <div className="officeMain">
+   <div className="heading"><div><small>INDORE · STAFF DESK</small><h1>{view}</h1></div>
+   {view!=='Insights & policies'&&<select value={ward} onChange={e=>choose(e.target.value)} aria-label="Ward"><option value="">All wards</option>{indoreWards.map(w=><option key={w}>{w}</option>)}</select>}
+   <button onClick={()=>reload(refresh+1)}><RefreshCw size={16}/>Refresh</button></div>
+   <StaffAlerts role={role} open={code=>{choose('');showQueue('All',code);reload(n=>n+1)}}/>
    {error&&<p role="alert">{error}</p>}
+   {!loaded?!error&&<p className="skeleton">Loading cases…</p>:view==='Dashboard'?<Dashboard rows={scoped} all={rows} ward={ward} choose={choose} filter={showQueue} open={code=>showQueue('All',code)}/>:view==='Reports'?<>
+   <div className="reportControls">{departmentPicker}<select aria-label="Period" value={period} onChange={e=>periodChange(e.target.value)}><option value="">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><Export rows={reportRows}/></div>
+   <section className="officeCard"><h2>Case summary · {reportRows.length}</h2><p>Includes cases visible to your role. Photos, reporter details and descriptions are excluded.</p><CaseTable rows={reportRows} open={code=>showQueue('All',code)}/></section>
+   </>:view==='Insights & policies'?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
+   <div className="metrics">{[['Open',open.length],['Review',open.filter(c=>c.state==='Evidence review'||c.extension_reason).length],['Escalated',open.filter(c=>c.escalated).length],['Resolved',scoped.length-open.length]].map(([label,n])=>
+     <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(String(label))}>{label}<strong>{n}</strong></button>)}</div>
    <div className="workspace"><aside>
      <input type="search" placeholder="Find a case or location" aria-label="Search" value={search} onChange={e=>setSearch(e.target.value)}/>
-     <select aria-label="Department" value={dept} onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{Array.from(new Set(rows.map(c=>c.department))).map(d=><option key={d}>{d}</option>)}</select>
-     <div className="line"><small>{filter} · {visible.length}</small><button onClick={()=>{setFilter('All');setDept('');setSearch('')}}>Show all</button></div>
-     {!loaded&&!error&&<p className="skeleton">Loading cases…</p>}
-     {loaded&&!visible.length&&<p>No matching cases. <a href="/">Create a report →</a></p>}
+     {departmentPicker}
+     <div className="line"><small>{filter} · {visible.length}</small><button onClick={()=>{setFilter('All');setDept('');setSearch('');choose('')}}>Show all</button></div>
+
+     {loaded&&!visible.length&&<p>No matching cases. <a href="/report">Create a report →</a></p>}
      {visible.map(c=><button key={c.code} className="case" aria-pressed={c.code===id} onClick={()=>select(c.code)}>
        <small>{c.code} · {c.score} pts</small><strong>{c.category} · {c.location}</strong>{c.state}{c.escalated&&c.state!=='Resolved'?' · Escalated':''}</button>)}
    </aside>
    {loaded&&detail&&detail.code===id?<Panel key={id+role+detail.version} c={detail} role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<div className="panel">Select a case to see its history and next steps.</div>}</div></>}
- </div>
+ </div></div>
 }
 
 function PhotoComparison({code,round}:{code:string,round:number}){

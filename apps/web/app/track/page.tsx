@@ -4,6 +4,7 @@ import type {Tracking} from '../../../../packages/contracts/intake'
 import type {Timeline} from '../../../../packages/contracts/work'
 import {MediaNotice,useMediaMode} from '../clip'
 import {preview} from '../photo'
+import {CircleCheck,Clock3,Share2,ArrowLeft,ThumbsUp,MessageSquareWarning} from 'lucide-react'
 import {useEnglish} from '../shell'
 import {date,post} from '../client'
 
@@ -66,16 +67,20 @@ export default function Track(){
    }catch(e){setError(photo?(e as Error).message:'Unable to confirm. Refresh to check the latest status.')}
    finally{setBusy(false)}
  }
- return <><section><small>{english?'PUBLIC TRACKING':'सार्वजनिक स्थिति'}</small><h1>{english?'Report status':'शिकायत की स्थिति'}<span>.</span></h1>
-   <p>{english?'Anyone with the link can see the status. Review repairs from the original browser or a linked device.':'लिंक वाला कोई भी व्यक्ति स्थिति देख सकता है। मरम्मत की समीक्षा मूल ब्राउज़र या लिंक किए डिवाइस से करें।'}</p><a href="/reports">{english?'My reports':'मेरी रिपोर्ट'} →</a>
+ return <div className="tracking"><section><a className="backLink" href="/reports"><ArrowLeft size={16}/> {english?'My reports':'मेरी रिपोर्ट'}</a><small>{english?'PUBLIC TRACKING':'सार्वजनिक स्थिति'}</small><h1>{english?'Report status':'शिकायत की स्थिति'}<span>.</span></h1>
+   <p>{english?'Anyone with the link can see the status. Review repairs from the original browser or a linked device.':'लिंक वाला कोई भी व्यक्ति स्थिति देख सकता है। मरम्मत की समीक्षा मूल ब्राउज़र या लिंक किए डिवाइस से करें।'}</p>
+   {data&&<div className="surface detailBox">
+     <h2>{data.category}</h2><strong className="statePill">{data.state}</strong>
+     <dl>{[[english?'Ward':'वार्ड',data.ward],[english?'Department':'विभाग',data.department],[english?'Reported':'दर्ज',date(data.registered_at)],[english?'Due':'समय सीमा',date(data.due_at)]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+   </div>}
    {sessions.length>1&&<label>Saved report <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
    {historyData?.repair&&<div className="tile">
      <small>REPAIR · ATTEMPT {historyData.round}</small>
      <p>{historyData.repair.summary||'A supervisor reviewed the repair.'}</p>
      {historyData.canVote&&<p>Reminder scheduled for {date(historyData.repair.reminder)}. The case stays open without a response.</p>}
    </div>}
-   {historyData?.canVote&&!disputing&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}>Yes, fixed</button></>}
-   {(historyData?.canVote||historyData?.canDispute)&&(!disputing?<button disabled={busy} onClick={()=>setDisputing(true)}>{historyData.canDispute?'Report a problem after confirmation':'No, report a problem'}</button>:<>
+   {historyData?.canVote&&!disputing&&<><h2>Has the issue been fixed?</h2><button disabled={busy} onClick={()=>vote(true)}><ThumbsUp size={17}/>{english?'Yes, fixed':'हाँ, ठीक हो गया'}</button></>}
+   {(historyData?.canVote||historyData?.canDispute)&&(!disputing?<button className="secondary" disabled={busy} onClick={()=>setDisputing(true)}><MessageSquareWarning size={17}/>{historyData.canDispute?'Report a problem after confirmation':'No, report a problem'}</button>:<>
       <label>What still needs work? (optional)<textarea maxLength={600} value={comment} onChange={e=>setComment(e.target.value)}/></label>
       {media!=='disabled'&&<><MediaNotice mode={media}/><label>Optional sample photo<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={async e=>{
         const file=e.target.files?.[0]
@@ -91,13 +96,11 @@ export default function Track(){
  </section>
  <article><div className="bar">{data?.code||'Tracking'}</div><div className="body">
    {error&&<p role="alert">{error}</p>}
-   {data?<><small>{data.ward}</small><h2>{data.state} · {data.category}</h2>
-     <p>Department <strong>{data.department}</strong></p>
-     <p>Due <strong>{date(data.due_at)}</strong></p>
-     <ol className="timeline">{historyData?.events.map((event,i)=><li key={i}><strong>{event.kind}</strong>{date(event.at)}</li>)}</ol>
-     <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopy('Copied')}catch{setCopy('Copy unavailable')}}}>{copy}</button>
+   {data?<><h2>{english?'Progress timeline':'प्रगति का क्रम'}</h2>
+     <ol className="timeline">{historyData?.events.map((event,i)=><li key={i}>{i===historyData.events.length-1&&data.state!=='Resolved'?<Clock3 size={20}/>:<CircleCheck size={20}/>}<strong>{event.kind}</strong><time dateTime={event.at}>{date(event.at)}</time></li>)}</ol>
+     <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopy('Copied')}catch{setCopy('Copy unavailable')}}}><Share2 size={16}/>{copy}</button>
    </>:!error&&<p>Checking link…</p>}
    <button className="sample" onClick={()=>reload(x=>x+1)}>{english?'Refresh status':'स्थिति अपडेट करें'}</button>
-   <a className="reset" href="/">{english?'New report':'नई शिकायत'}</a>
- </div></article></>
+   <a className="reset" href="/report">{english?'New report':'नई शिकायत'}</a>
+ </div></article></div>
 }

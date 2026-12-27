@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {Inbox,RefreshCw} from 'lucide-react'
+import {Methods} from '../methods'
+import {Inbox,RefreshCw,Search} from 'lucide-react'
 import {useEnglish} from '../shell'
 import {PushSettings} from '../alerts'
 import {ReportLink} from './link'
@@ -13,6 +14,7 @@ export default function Reports(){
  const [items,setItems]=useState<Item[]>([])
  const [ready,setReady]=useState(false)
  const [error,setError]=useState(false)
+ const [search,setSearch]=useState('')
  const [filter,setFilter]=useState('All')
  const [refresh,reload]=useState(0)
  useEffect(()=>{
@@ -43,15 +45,21 @@ export default function Reports(){
    void check()
    return ()=>{active=false;clearTimeout(timer)}
  },[refresh])
- const visible=items.filter(i=>filter==='All'||(filter==='Unread'?i.unread>0:i.needs_vote))
- return <div className="hub">
+ const visible=items.filter(i=>(filter==='All'||(filter==='Unread'?i.unread>0:i.needs_vote))&&[i.category,i.code,i.ward,i.state].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+ return <div className="hub inbox">
    <small>{en?'PRIVATE INBOX · THIS BROWSER':'निजी इनबॉक्स · यह ब्राउज़र'}</small><h1>{en?'My reports':'मेरी रिपोर्ट'}<span>.</span></h1>
    <p>{en?'Updates refresh every 15 seconds. Use a private code to link a report from another device.':'हर 15 सेकंड में अपडेट देखें। दूसरे डिवाइस से रिपोर्ट जोड़ने के लिए निजी कोड का उपयोग करें।'}</p>
-   <ReportLink/>
+   <div className="inboxTop">
+     <section className="surface"><h2>{en?'Quick report':'नई शिकायत'}</h2><Methods/></section>
+     <section className="surface"><h2>{en?'This browser':'यह ब्राउज़र'}</h2>
+     <div className="counters"><div>{en?'Saved':'सहेजी गई'}<strong>{ready?items.length:'—'}</strong></div><div>{en?'Unread':'अपठित'}<strong>{ready?items.filter(i=>i.unread>0).length:'—'}</strong></div><div>{en?'Feedback due':'प्रतिक्रिया'}<strong>{ready?items.filter(i=>i.needs_vote).length:'—'}</strong></div></div>
+     <ReportLink/></section>
+   </div>
+   <div className="rowTitle"><h2>{en?'Report history':'रिपोर्ट का इतिहास'}</h2><label className="findReport"><Search size={17}/><input type="search" aria-label={en?'Search reports':'रिपोर्ट खोजें'} placeholder={en?'Search ID, issue or ward':'नंबर, समस्या या वार्ड खोजें'} value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
    <div className="tabs">{['All','Unread','Needs feedback'].map((f,i)=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{en?f:['सभी','अपठित','प्रतिक्रिया'][i]}</button>)}<button onClick={()=>reload(n=>n+1)}><RefreshCw size={16}/>{en?'Refresh':'अपडेट करें'}</button></div>
    {error&&<p role="alert">Some reports could not be loaded. Check your connection and refresh.</p>}
    {!ready&&!error&&<p className="skeleton">Checking updates…</p>}
-   {ready&&!visible.length&&<div className="tile blank"><Inbox size={32}/><h2>{en?(items.length?'Nothing here yet':'No saved reports'):'कोई रिपोर्ट नहीं मिली'}</h2><a href="/">{en?'Report a local issue':'समस्या दर्ज करें'} →</a></div>}
+   {ready&&!visible.length&&<div className="tile blank"><Inbox size={32}/><h2>{en?(items.length?'No matching reports':'No saved reports'):'कोई रिपोर्ट नहीं मिली'}</h2><a href="/report">{en?'Report a local issue':'समस्या दर्ज करें'} →</a></div>}
    <div className="tiles">{visible.map(r=><div key={r.session} className="tile">
      <small>{r.code} · {r.ward}</small>
      <h2>{r.category}</h2><strong>{r.state}</strong>
