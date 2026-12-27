@@ -52,6 +52,12 @@ test('private notices, media ownership, spatial boundary, two-person priority co
    return Response.json({text:'सड़क पर गड्ढा है'})
  }
  assert.equal((await transcribe(db,payload,'fake',fake)).text,'सड़क पर गड्ढा है')
+ const mic={...payload,provider:'groq' as const,microphone:true as const,language:'hi' as const,
+   clip:encodeVoice(voiceWav(Float32Array.from({length:16000},(_,i)=>Math.sin(i/10))))}
+ assert.equal((await transcribe(db,mic,'fake',fake)).text,'सड़क पर गड्ढा है')
+ for(const clip of [Buffer.alloc(18000).toString('base64'),encodeVoice(voiceWav(new Float32Array(16000)))]){
+   await assert.rejects(transcribe(db,{...mic,clip},'fake',fake),/Expected 16 kHz|Silent recording/)
+ }
  await assert.rejects(transcribe(db,payload,'',fake))
  await assert.rejects(transcribe(db,{...payload,session:randomUUID()},'fake',fake))
  const a=await create(100),b=await create(250),c=await create(251)

@@ -11,7 +11,7 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
  useEffect(()=>()=>cleanup.current(),[])
  async function start(){
    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
-     setStatus('Microphone recording requires a supported browser on HTTPS or localhost. Choose an audio file instead.')
+     setStatus('Microphone recording requires a supported browser on HTTPS or localhost. Type the description instead.')
      return
    }
    let cancelled=false
@@ -29,7 +29,7 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
      const recorder=new MediaRecorder(stream,{audioBitsPerSecond:64000})
      const parts:Blob[]=[]
      recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-     recorder.onerror=()=>{if(!cancelled){cancel();setStatus('Recording failed. Choose an audio file instead.')}}
+     recorder.onerror=()=>{if(!cancelled){cancel();setStatus('Recording failed. Type the description instead.')}}
      recorder.onstop=async()=>{
        release()
        if(cancelled)return
@@ -40,8 +40,8 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
          const encoded=encodeVoice(bytes)
          setPreview('data:audio/wav;base64,'+encoded)
          onChange(encoded)
-         setStatus('Recording attached. Review before sending.')
-       }catch{if(!cancelled)setStatus('Could not read the recording. Try again or choose a file.')}
+         setStatus('Recording ready. Review before sending.')
+       }catch{if(!cancelled)setStatus('Could not read the recording. Try again or type a description.')}
        finally{if(!cancelled)onBusy(false)}
      }
      recorder.start()

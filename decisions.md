@@ -1,5 +1,9 @@
 # JanaSetu | Architecture decision register
 
+## Cloud dictation and category suggestions
+
+Use Groq Whisper for optional microphone dictation and Qwen for optional category suggestions from approved civic words. Keep raw complaints, precise locations and photos out of the category request. A citizen confirms the suggestion. Keep upload scanning separate from temporary PCM dictation and never attach unscanned audio to a report.
+
 ## Portable access for the Indore preview
 
 Use one deployment for shared data and isolated demo stores for local development. A ten-minute, single-use, 80-bit code lets a resident add one report on another trusted browser without collecting phone numbers. Possession grants the same access as the original browser. Individual device revocation and recovery after losing all devices require a separate identity design before real-world rollout. Keep heavy models in an optional container and run the shared text preview within the existing free service.

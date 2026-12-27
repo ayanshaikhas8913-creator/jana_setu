@@ -664,6 +664,10 @@
                     "contentEncoding": "base64",
                     "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
                   },
+                  "microphone": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "consent": {
                     "type": "boolean",
                     "const": true

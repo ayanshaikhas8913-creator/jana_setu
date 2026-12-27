@@ -14,7 +14,8 @@ const sample='सड़क पर बड़ा गड्ढा है'
 const labels=['Consent','Issue','Location','Receipt']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
-  const [mode,setMode]=useState({spatial:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
+  const [mode,setMode]=useState({spatial:false,groqCategories:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
+  const dictation=mode.media==='disabled'&&mode.speechProvider==='groq'
   const [coords,setCoords]=useState('')
   const [showMap,setShowMap]=useState(false)
   const [service,setService]=useState<'loading'|'ready'|'offline'>('loading')
@@ -62,9 +63,9 @@ export default function Home(){
     try{
       const audio=provider==='local'&&!recorded?
         encodeVoice(await decodeVoice(Uint8Array.from(atob(clip),c=>c.charCodeAt(0)).buffer)):clip
-      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip:audio,provider,language:language||undefined,consent:true},mode.media)
+      const result=await post<{text:string}>('citizen/transcribe',{session:session.current,clip:audio,microphone:dictation||undefined,provider,language:language||undefined,consent:true},mode.media)
       setTranscript(result.text)
-    }catch{setWarning('Transcription unavailable. You can type or send the original clip for review.')}
+    }catch{setWarning(dictation?'Transcription unavailable. Type the description instead.':'Transcription unavailable. You can type or send the original clip for review.')}
     finally{setBusy(false);setTranscribing(false)}
   }
   async function send(input:string){
@@ -75,7 +76,7 @@ export default function Home(){
     setError('')
     try{
       const confirmed=step==='location'&&input==='Yes'
-      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{...mediaHeaders(mode.media),'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip}:{}),session:session.current,version:reply.version})})
+      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{...mediaHeaders(mode.media),'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip:dictation?undefined:clip}:{}),session:session.current,version:reply.version})})
       if(res.status===400&&input.startsWith('gps:')){
         pending.current=undefined
         setWarning('Choose a point inside Sirpur, Chandan Nagar or Kalani Nagar in Indore.')
@@ -95,7 +96,10 @@ export default function Home(){
         localStorage.setItem(key,JSON.stringify([...new Set([...ids,session.current])]))
         sessionStorage.setItem('activeReporter',session.current)
       }catch{setWarning('This browser could not save the receipt. Keep the tracking link.')}
-      if(step==='describe')setMediaOnly(!text.trim())
+      if(step==='describe'){
+        setMediaOnly(!text.trim())
+        if(dictation)attach()
+      }
       setReply(next)
       pending.current=undefined
       setText('')
@@ -125,6 +129,7 @@ export default function Home(){
       {step==='location'&&(photo||clip)&&<><p>{[photo&&'Photo',clip&&'Recording'].filter(Boolean).join(' + ')} ready for staff review.</p>
         {mediaOnly?<p>This report has no written description. Start over to replace the files.</p>:<button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>Remove attachments</button>}</>}
       {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile or link another device in My reports to review repairs or request withdrawal.</p>}
+      {step==='consent'&&mode.groqCategories&&<p>JanaSetu may send a limited list of civic keywords to Groq for a category suggestion.</p>}
       {warning&&<p role="alert">{warning}</p>}
       {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
@@ -141,8 +146,12 @@ export default function Home(){
 
         {(!clip||recorded)&&<VoiceRecorder disabled={busy} onBusy={setBusy} onChange={value=>attach(value,true)}/>}
         {!recorded&&<ClipInput onBusy={setBusy} onChange={value=>attach(value)} disabled={busy}/>}</>}
+        {dictation&&<>
+          <p>Optional voice typing · up to 60 seconds. Only your submitted text goes into the report. Tap Transcribe to share the recording with Groq.</p>
+          <VoiceRecorder disabled={busy} onBusy={setBusy} onChange={value=>attach(value,true)}/>
+        </>}
         {clip&&mode.speechProvider&&<>
-          <p>{mode.speechProvider==='local'?'Whisper runs on the local JanaSetu server.':'Transcription sends this audio to Groq Whisper.'} Use fictional samples only. Remove the recording after applying the text to submit just the description.</p>
+          <p>{mode.speechProvider==='local'?'Whisper runs on the local JanaSetu server.':'Transcription sends this audio to Groq Whisper.'} Use fictional samples only. {!dictation&&'Remove the recording after applying the text to submit just the description.'}</p>
           <label>Spoken language<select disabled={busy} value={language} onChange={e=>setLanguage(e.target.value)}>
             <option value="">Detect automatically</option><option value="hi">हिन्दी</option><option value="en">English</option>
           </select></label>
@@ -152,7 +161,7 @@ export default function Home(){
         </>}
         {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/><button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
         <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
-        <button disabled={busy||(!text.trim()&&!clip&&!photo)}>Send →</button>
+        <button disabled={busy||(!text.trim()&&(dictation||!clip)&&!photo)}>Send →</button>
       </form>:options.map(option=><button disabled={busy} key={option} onClick={()=>send(step==='consent'?'Yes':option)}>{option}</button>)}
       {step!=='consent'&&<a className="reset" href="/">Start over</a>}
     </div></article>

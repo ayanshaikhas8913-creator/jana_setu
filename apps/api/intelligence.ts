@@ -16,7 +16,7 @@ export function normalize(value:string){
   .filter(w=>!['the','a','on','at','is','पर','है','का','में','के'].includes(w))
   .map(w=>Object.hasOwn(terms,w)?terms[w]:w).sort().join(' ')
 }
-// Only approved civic vocabulary may be sent to Gemini.
+// Only approved civic vocabulary may leave the server for category suggestions.
 const vocabulary=new Set([...Object.values(terms),'sewage','park','power','traffic','signal','school','building','pipe','blocked','overflow','open','dangerous','flood','street','dark','tree','fallen','severe','major','minor'])
 export function safeTerms(text:string){return normalize(text).split(' ').filter(w=>vocabulary.has(w)).join(' ')}
 async function gemini(model:string,method:string,payload:unknown){
@@ -71,7 +71,11 @@ export function localEmbedding(text:string){
  for(const w of words)values[features.indexOf(w)]=1
  return {model:'civic-terms-v1',vector:JSON.stringify(values)}
 }
-export async function suggest(text:string){
+export function groqCategories(){
+ return !modelsEnabled()&&process.env.GROQ_CATEGORIES==='1'&&!!process.env.GROQ_API_KEY?.trim()
+}
+const suggestion=z.object({category:z.enum(categories),confidence:z.number().min(0).max(1)})
+export async function suggest(text:string,request=fetch){
  const local=localCategory(text)
  if(local)return local
  if(modelsEnabled()){
@@ -80,12 +84,34 @@ export async function suggest(text:string){
    return (await semantic(text)).category
  }
  const terms=safeTerms(text)
- if(!terms||!process.env.GEMINI_MODEL)return
+ if(!terms)return
+ if(groqCategories()){
+   const words=tokens(text)
+   if(profiles.filter(p=>p.split(' ').some(w=>words.has(w))).length>1)return
+   try{
+     const response=await request('https://api.groq.com/openai/v1/chat/completions',{
+       method:'POST',redirect:'error',signal:AbortSignal.timeout(4500),
+       headers:{Authorization:'Bearer '+process.env.GROQ_API_KEY!.trim(),'Content-Type':'application/json'},
+       body:JSON.stringify({
+         model:'qwen/qwen3.8-27b',reasoning_effort:'none',temperature:0,max_completion_tokens:100,
+         response_format:{type:'json_object'},messages:[
+           {role:'system',content:'Suggest one civic category from '+categories.join(', ')+'. Return JSON with category and numeric confidence from 0 to 1. If ambiguous return confidence 0.'},
+           {role:'user',content:terms}
+         ]
+       })
+     })
+     if(!response.ok)return
+     const result=suggestion.parse(JSON.parse((await response.json()).choices[0].message.content))
+     if(result.confidence>=0.75)return result.category
+   }catch{/* Manual selection remains available. */}
+   return
+ }
+ if(!process.env.GEMINI_MODEL)return
  const response=await gemini(process.env.GEMINI_MODEL,'generateContent',{
    contents:[{parts:[{text:'Categorize civic keywords. Return JSON {category,confidence} with confidence from 0 to 1. Categories '+categories.join(', ')+'. Keywords '+terms}]}],
    generationConfig:{responseMimeType:'application/json',temperature:0}
  })
- const result=z.object({category:z.enum(categories),confidence:z.number().min(0).max(1)}).parse(JSON.parse(response.candidates[0].content.parts[0].text))
+ const result=suggestion.parse(JSON.parse(response.candidates[0].content.parts[0].text))
  if(result.confidence>=0.75)return result.category
 }
 export async function embedding(text:string){
