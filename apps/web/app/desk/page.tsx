@@ -150,16 +150,18 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
      {r.latitude!==null&&r.longitude!==null&&<p>Reported location · <strong>{r.latitude.toFixed(6)}, {r.longitude.toFixed(6)}</strong></p>}{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
    {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}</div>)}
    {c.extension_reason&&<p>Pending {c.extension_hours}-hour extension · {c.extension_reason}</p>}
-   {c.state==='Awaiting citizen'&&<p>Waiting for each reporter to confirm through their original browser.</p>}
+   {c.review&&<p>{c.review.eligible?
+     `Repair confirmations · ${c.review.confirmed} of ${c.review.eligible} active reporters. Waiting for the remaining responses.`:
+     'No active reporters remain. Escalated for supervisor review. This case will stay open.'}</p>}
    {c.state!=='Resolved'&&<div className="actions">
      <h3>Next steps · {role}</h3>
      {(dispatch||supervisor||mine&&c.state==='In progress')&&<textarea maxLength={600} value={note} onChange={e=>setNote(e.target.value)} placeholder="Review reason or repair notes" aria-label="Action reason"/>}
      {dispatch&&<>
        {c.state==='Registered'&&<><label>Responsible department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
        {department!==c.department&&button('route','Change department with reason')}</>}
-       {['Registered','Assigned','Reopened'].includes(c.state)&&!c.extension_reason&&<>
+       {['Registered','Assigned','Reopened','In progress'].includes(c.state)&&!c.extension_reason&&<>
          <label>Available officers · specialty and workload<select value={officer} onChange={e=>setOfficer(e.target.value as typeof officer)}>{choices.map(o=><option value={o.name} key={o.name}>{o.name} · {o.count}/{o.capacity} · {o.specialty} {o.resources}</option>)}</select></label>
-         {choices.length?button('assign','Assign work',0):<p>No eligible staff. Escalate for review.</p>}</>}
+         {choices.length?c.owner_name?<><small>Enter a handover reason. The new officer must start work. The deadline stays the same.</small>{button('assign','Reassign work')}</>:button('assign','Assign work',0):<p>No other eligible officers available.</p>}</>}
        <label>Severity<select value={severity} onChange={e=>setSeverity(Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>{button('severity','Save severity with reason')}
      </>}
      {mine&&['Assigned','Reopened'].includes(c.state)&&button('start','Start work',0)}
@@ -173,6 +175,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
        }}/></label>
        <ClipInput onBusy={setBusy} onChange={setClip} disabled={busy}/></>}
        {photo&&<><img src={photo} alt="Repair preview"/><button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setCaptureId(undefined)}}>Remove photo</button></>}
+       {c.extension_reason&&<small>Submitting evidence cancels the pending extension request.</small>}
        {button('proof','Submit evidence · 10+ characters',10)}
        {!c.extension_reason&&button('extend','Request '+c.extension_hours+' more hours')}
      </>}
@@ -180,7 +183,8 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
        <textarea value={residentSummary} onChange={e=>setResidentSummary(e.target.value)} maxLength={400} placeholder="Describe the repair without names, phone numbers or internal notes."/>
        </label><small>Enter an internal review reason above and at least 10 characters for residents.</small>
        <button disabled={busy||!note.trim()||residentSummary.trim().length<10} onClick={()=>act('accept')}>Send for citizen confirmation</button>{button('reject','Return for more work')}</>}
-     {supervisor&&c.extension_reason&&<>{button('approve','Approve extension')}{button('deny','Deny extension')}</>}
+     {supervisor&&c.state==='In progress'&&c.extension_reason&&<>{button('approve','Approve extension')}{button('deny','Deny extension')}</>}
+     {supervisor&&c.state==='Awaiting citizen'&&button('reinspect','Return for inspection with reason')}
      {(dispatch||supervisor)&&!c.escalated&&button('escalate','Escalate with reason')}
      {mine&&c.state==='Evidence review'&&<p>Waiting for supervisor review.</p>}
      {error&&<p role="alert">{error}</p>}

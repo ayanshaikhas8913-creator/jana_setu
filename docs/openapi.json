@@ -695,7 +695,7 @@
     },
     "/v1/demo/queue": {
       "post": {
-        "summary": "Ranked queue or individual case",
+        "summary": "Ranked queue or individual case with active reporter confirmation counts during review",
         "security": [
           {
             "session": []
@@ -770,7 +770,7 @@
     },
     "/v1/demo/actions": {
       "post": {
-        "summary": "Version-checked case command",
+        "summary": "Version-checked case command. Reassignment requires a handover note. Acceptance requires a resident summary. Evidence cancels a pending extension.",
         "security": [
           {
             "session": []
@@ -823,6 +823,7 @@
                       "proof",
                       "accept",
                       "reject",
+                      "reinspect",
                       "extend",
                       "approve",
                       "deny",

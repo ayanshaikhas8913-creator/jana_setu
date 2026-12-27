@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {withdrawMedia} from './assets'
+import {reconcileReview} from './work'
 import {ForbiddenException,ConflictException} from '@nestjs/common'
 import type {Database} from './database'
 
@@ -14,8 +15,11 @@ export function ownData(db:Database,c:z.infer<typeof ownRequest>){
    if(!r)throw new ForbiddenException()
    if(c.action==='export')return r
    if(c.action==='withdraw'){
-     await tx.query("INSERT INTO privacy_requests(report_id,kind) SELECT $1,'withdraw' WHERE NOT EXISTS(SELECT 1 FROM privacy_requests WHERE report_id=$1 AND state='Redacted') ON CONFLICT DO NOTHING",[r.id])
+     const current=(await tx.query<{code:string,state:string,round:number}>(`SELECT p.code,p.state,p.round
+       FROM problems p JOIN memberships m ON p.code=m.code WHERE m.report_id=$1 FOR UPDATE OF p`,[r.id])).rows[0]
+     const created=await tx.query("INSERT INTO privacy_requests(report_id,kind) SELECT $1,'withdraw' WHERE NOT EXISTS(SELECT 1 FROM privacy_requests WHERE report_id=$1) ON CONFLICT DO NOTHING RETURNING id",[r.id])
      await tx.query("UPDATE subscribers SET destination='' WHERE session_id=$1",[c.session])
+     if(created.rows.length&&current?.state==='Awaiting citizen')await reconcileReview(tx,current.code,current.round)
    }
    return (await tx.query('SELECT state,created FROM privacy_requests WHERE report_id=$1 ORDER BY created DESC LIMIT 1',[r.id])).rows[0]??{state:'No request'}
  })

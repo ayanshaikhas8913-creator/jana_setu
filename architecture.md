@@ -262,3 +262,7 @@ Each module separates domain rules, application commands and queries, inbound in
 ### Local model execution in the Indore pilot
 
 The API loads the optional E5 and CLIP runtime on demand in the local process. E5 uses the description for suggestions and the existing search_features table for same-model comparisons. CLIP reads cleaned complaint and repair photos. Staff detail performs inference after authorization and outside the transaction. The assessment worker records the review reason and model version. Advisory results stay out of public tracking. The hosted pilot retains the lightweight matching path. See [local setup and checks](docs/operations.md#local-indore-ai).
+
+### Work transfers and resident review
+
+The case transaction locks the problem before applying a version-checked staff command. Transfers recheck capacity, remove the former officer's case access and preserve evidence, history and the due date. Staff details expose aggregate confirmation counts during review. Public tracking omits officer notes and individual votes. Withdrawal and voting take the same problem lock before counting active reporters. The last withdrawal cannot resolve a case with no active reporters. Reinspection preserves earlier rounds and new evidence starts the next round.

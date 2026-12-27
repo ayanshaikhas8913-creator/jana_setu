@@ -26,6 +26,24 @@ export const feedback=z.object({code,session:z.uuid(),round:z.number().int().pos
 export const timeline=z.object({token:z.string().regex(/^[a-f0-9]{64}$/),session:z.uuid().optional()}).strict()
 export class Stale extends Error {}
 export class Denied extends Error {}
+async function confirmations(tx:Transaction,code:string,round:number){
+  return (await tx.query<{eligible:number,confirmed:number}>(`SELECT count(*)::int AS eligible,
+    count(*) FILTER(WHERE v.answer)::int AS confirmed FROM memberships m
+    LEFT JOIN votes v ON v.code=m.code AND v.report_id=m.report_id AND v.round=$2
+    WHERE m.code=$1 AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=m.report_id)`,[code,round])).rows[0]
+}
+
+// Call with the case locked so a withdrawal and the last vote see the same electorate.
+export async function reconcileReview(tx:Transaction,code:string,round:number){
+  const {eligible,confirmed}=await confirmations(tx,code,round)
+  if(!eligible){
+    await tx.query('UPDATE problems SET escalated=true WHERE code=$1',[code])
+    await record(tx,code,'Supervisor review required','System')
+  }else if(confirmed===eligible){
+    await tx.query("UPDATE problems SET state='Resolved',closed_at=now(),extension_reason=null WHERE code=$1",[code])
+    await record(tx,code,'Resolved','System')
+  }
+}
 function requireRule(ok:unknown):asserts ok {if(!ok)throw new Denied()}
 const manager=(actor:Role)=>actor==='Dispatcher'||actor==='Supervisor'
 function ranked(c:Summary){
@@ -100,10 +118,11 @@ export function workflow(db:PGlite,spatial=false){
         for(const row of [...reports,...proof,...feedback]){
           if(row.photo)row.photo=await readAsset(tx,row.photo)
         }
-        const choices=role==='Dispatcher'?await eligible(tx,id,c.department,c.excluded):[]
+        const choices=role==='Dispatcher'?(await eligible(tx,id,c.department,c.excluded)).filter(o=>o.name!==c.owner_name):[]
+        const review=c.state==='Awaiting citizen'?await confirmations(tx,id,c.round):undefined
         const {extension_hours}=(await tx.query<{extension_hours:number}>('SELECT extension_hours FROM problems WHERE code=$1',[id])).rows[0]
         const urgencyHint=reports.map(r=>urgency(r.description)).sort().at(-1)
-        return {...ranked(c),choices,extension_hours,events,proof,reports,history,feedback,urgencyHint,similarCase}
+        return {...ranked(c),choices,extension_hours,events,proof,reports,history,feedback,urgencyHint,similarCase,review}
       })
       const photo=result.reports.find(r=>r.photo)?.photo
       if(photo&&modelsEnabled()){
@@ -140,11 +159,13 @@ export function workflow(db:PGlite,spatial=false){
             kind='Severity updated'
             break
           case 'assign':
-            requireRule(role==='Dispatcher'&&officer&&officer!==c.excluded&&['Registered','Reopened','Assigned'].includes(c.state)&&!c.extension_reason)
+            requireRule(role==='Dispatcher'&&officer&&officer!==c.excluded&&officer!==c.owner_name&&['Registered','Reopened','Assigned','In progress'].includes(c.state)&&!c.extension_reason)
+            if(c.owner_name)requireRule(note)
             await tx.query('SELECT name FROM roster WHERE name=$1 FOR UPDATE',[officer])
             requireRule((await eligible(tx,id,c.department,c.excluded)).some(item=>item.name===officer))
+            kind=c.owner_name?'Reassigned':'Assigned'
             c.owner_name=officer
-            kind=c.state='Assigned'
+            c.state='Assigned'
             break
           case 'start':
             requireRule(mine&&['Assigned','Reopened'].includes(c.state))
@@ -152,6 +173,10 @@ export function workflow(db:PGlite,spatial=false){
             break
           case 'proof':
             requireRule(mine&&c.state==='In progress'&&note.length>=10)
+            if(c.extension_reason){
+              c.extension_reason=null
+              await record(tx,id,'Extension request superseded by evidence',role)
+            }
             if(photo)requireRule(!(await tx.query("SELECT 1 FROM evidence WHERE code=$1 AND (photo=$2 OR photo LIKE $3)",[id,photo,'asset:%:'+checksum(photo)])).rows.length)
             c.round++
             if(input.captureId)requireRule(photo)
@@ -164,9 +189,16 @@ export function workflow(db:PGlite,spatial=false){
           case 'accept':
           case 'reject':
             requireRule(supervisor&&c.state==='Evidence review'&&note)
+            if(action==='accept')requireRule((input.residentSummary?.trim().length??0)>=10)
+            c.extension_reason=null
             c.state=action==='accept'?'Awaiting citizen':'In progress'
             if(action==='accept')await tx.query("INSERT INTO reminders(code,round,due_at,resident_summary) VALUES($1,$2,now()+interval '24 hours',$3)",[id,c.round,input.residentSummary??null])
             kind=action==='accept'?'Awaiting citizen':'Further work required'
+            break
+          case 'reinspect':
+            requireRule(supervisor&&c.state==='Awaiting citizen'&&note)
+            c.state='Reopened'
+            kind='Supervisor requested reinspection'
             break
           case 'extend':
             requireRule(mine&&c.state==='In progress'&&!c.extension_reason&&note)
@@ -175,7 +207,7 @@ export function workflow(db:PGlite,spatial=false){
             break
           case 'approve':
           case 'deny':
-            requireRule(supervisor&&c.extension_reason&&note)
+            requireRule(supervisor&&c.state==='In progress'&&c.extension_reason&&note)
             c.extension_reason=null
             if(action==='approve'){
               await tx.query("UPDATE problems SET due_at=due_at+make_interval(hours=>extension_hours), escalated=false WHERE code=$1",[id])
@@ -189,7 +221,8 @@ export function workflow(db:PGlite,spatial=false){
         }
         await tx.query('UPDATE problems SET state=$2,owner_name=$3,severity=$4,round=$5,extension_reason=$6 WHERE code=$1',[id,c.state,c.owner_name,c.severity,c.round,c.extension_reason])
         await snapshot(tx,id)
-        await record(tx,id,kind,role,action==='assign'?officer:action==='severity'?severity+' / 5 · '+note:note)
+        await record(tx,id,kind,role,action==='assign'?[officer,note].filter(Boolean).join(' · '):action==='severity'?severity+' / 5 · '+note:note)
+        if(action==='accept')await reconcileReview(tx,id,c.round)
       })
     },
     async timeline(digest:string,session?:string){
@@ -231,11 +264,8 @@ export function workflow(db:PGlite,spatial=false){
         }
         requireRule(member.answer===null&&c.state==='Awaiting citizen')
         await tx.query('INSERT INTO votes(code,round,report_id,answer,comment,photo) VALUES($1,$2,$3,$4,$5,$6)',[v.code,v.round,member.id,v.answer,v.comment??'',photo?await stage(tx,photo):null])
-        const waiting=(await tx.query(`SELECT 1 FROM memberships m WHERE m.code=$1
-          AND NOT EXISTS(SELECT 1 FROM privacy_requests pr WHERE pr.report_id=m.report_id)
-          AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.code=m.code AND v.report_id=m.report_id AND v.round=$2 AND v.answer)
-          LIMIT 1`,[v.code,v.round])).rows.length
-        const state=!v.answer?'Reopened':waiting?'Awaiting citizen':'Resolved'
+        const {eligible,confirmed}=await confirmations(tx,v.code,v.round)
+        const state=!v.answer?'Reopened':confirmed<eligible?'Awaiting citizen':'Resolved'
         await tx.query("UPDATE problems SET state=$2,closed_at=CASE WHEN $2='Resolved' THEN now() END,extension_reason=CASE WHEN $2='Resolved' THEN null ELSE extension_reason END WHERE code=$1",[v.code,state])
         await record(tx,v.code,state==='Awaiting citizen'?'Citizen confirmed':state,'Citizen')
         return {state}

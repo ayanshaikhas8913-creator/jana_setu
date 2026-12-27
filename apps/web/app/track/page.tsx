@@ -21,13 +21,22 @@ export default function Track(){
  const [refresh,reload]=useState(0)
  const [copy,setCopy]=useState('Copy tracking link')
  useEffect(()=>{
-   const token=location.hash.slice(1)||sessionStorage.getItem('tracking')
+   let token=location.hash.slice(1)
+   if(!token)try{token=sessionStorage.getItem('tracking')||''}catch{}
    if(!token){setError('Open a tracking link from your receipt.');return}
    let active=true
-   const ids:string[]=JSON.parse(localStorage.getItem('reporters:'+token)||'[]')
+   let ids:string[]=[]
+   try{
+     const saved=JSON.parse(localStorage.getItem('reporters:'+token)||'[]')
+     if(Array.isArray(saved))ids=saved.filter(id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
+   }catch{}
    if(index===null){
-     setIndex(Math.max(0,ids.indexOf(sessionStorage.getItem('activeReporter')||'')))
-     sessionStorage.removeItem('activeReporter')
+     let selected=''
+     try{
+       selected=sessionStorage.getItem('activeReporter')||''
+       sessionStorage.removeItem('activeReporter')
+     }catch{}
+     setIndex(Math.max(0,ids.indexOf(selected)))
      return
    }
    setTimeline(undefined)
@@ -35,9 +44,11 @@ export default function Track(){
    Promise.all([post<Tracking>('tracking/resolve',{token}),post<Timeline>('tracking/timeline',{token,session:ids[index]})])
     .then(([result,timeline])=>{
       if(!active)return
-      history.replaceState(null,'',location.pathname)
-      sessionStorage.setItem('tracking',token)
-      setLink(location.href+'#'+token)
+      try{
+        sessionStorage.setItem('tracking',token)
+        history.replaceState(null,'',location.pathname)
+      }catch{}
+      setLink(location.origin+location.pathname+'#'+token)
       if(ids[index])post('citizen/inbox',{session:ids[index],readThrough:timeline.events.length}).catch(()=>setError('Unable to mark updates as read.'))
       setData(result)
       setSessions(ids)
@@ -73,7 +84,8 @@ export default function Track(){
       }}/></label>{photo&&<button className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button>}</>}
       <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button>
       <button className="sample" disabled={busy} onClick={()=>{setDisputing(false);setComment('');setPhoto(undefined)}}>Cancel</button></>)}
-   {historyData?.voted&&<p>Feedback recorded for this repair attempt.</p>}
+   {historyData?.voted&&<p>Feedback recorded for this repair attempt.{data?.state==='Awaiting citizen'&&' Other reporters still need to respond.'}</p>}
+   {data?.state==='Awaiting citizen'&&historyData&&!historyData.repair&&<p>Feedback is available to active reporters in the browser where they filed.</p>}
  </section>
  <article><div className="bar">{data?.code||'Tracking'}</div><div className="body">
    {error&&<p role="alert">{error}</p>}
