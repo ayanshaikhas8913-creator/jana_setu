@@ -1,5 +1,9 @@
 # JanaSetu | Architecture decision register
 
+## Optional Cloudflare photo checks
+
+Use Cloudflare Clef Flash with constrained choices for one photo or a pair. It supports both tasks without accepting a separate Llama model agreement. Return unclear below a 0.75 option probability. This initial threshold needs validation against labelled Indore samples. Retain manual decisions and the existing duplicate and similarity checks.
+
 ## Cloud dictation and category suggestions
 
 Use Groq Whisper for optional microphone dictation and Qwen for optional category suggestions from approved civic words. Keep raw complaints, precise locations and photos out of the category request. A citizen confirms the suggestion. Keep upload scanning separate from temporary PCM dictation and never attach unscanned audio to a report.

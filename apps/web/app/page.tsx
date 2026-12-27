@@ -14,7 +14,7 @@ const sample='सड़क पर बड़ा गड्ढा है'
 const labels=['Consent','Issue','Location','Receipt']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
-  const [mode,setMode]=useState({spatial:false,groqCategories:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
+  const [mode,setMode]=useState({spatial:false,vision:false,groqCategories:false,hosted:false,speech:false,speechProvider:null as 'local'|'groq'|null,media:'disabled' as MediaMode})
   const dictation=mode.media==='disabled'&&mode.speechProvider==='groq'
   const [coords,setCoords]=useState('')
   const [showMap,setShowMap]=useState(false)
@@ -34,6 +34,18 @@ export default function Home(){
   const [mediaOnly,setMediaOnly]=useState(false)
   const [clip,setClip]=useState<string>()
   const [photo,setPhoto]=useState<string>()
+  const [hint,setHint]=useState('')
+  async function analyze(){
+    if(busy||!photo)return
+    setBusy(true);setWarning('');setHint('')
+    try{
+      const {result}=await post<{result:string}>('citizen/vision',{session:session.current,photo,consent:true},mode.media)
+      if(result==='unclear'||result==='irrelevant'){
+        setWarning(result==='unclear'?'The photo is unclear. Choose a category yourself.':'No clear civic issue detected. Check the photo or continue manually.')
+      }else setHint(result)
+    }catch{setWarning('Photo analysis unavailable. Continue with a description or choose a category manually.')}
+    finally{setBusy(false)}
+  }
   const [warning,setWarning]=useState('')
   const session=useRef('')
   const pending=useRef<{message:string,input:string}> (undefined)
@@ -106,7 +118,7 @@ export default function Home(){
     }catch{setError('Message not confirmed. Retry the same message.')}
     finally{setBusy(false)}
   }
-  const options=step==='select'?categories:step==='locate'?(mode.hosted?[]:indoreWards):step==='consent'?['Yes, start demo']:['Yes','No']
+  const options=step==='select'&&hint?[hint,...categories.filter(c=>c!==hint)]:step==='select'?categories:step==='locate'?(mode.hosted?[]:indoreWards):step==='consent'?['Yes, start demo']:['Yes','No']
   return <>
     <section><small>INDORE · MADHYA PRADESH</small><h1>Report a <br/>local issue<span>.</span></h1>
       <p>{process.env.NEXT_PUBLIC_TEXT_ONLY==='1'?'Describe a fictional problem in Hindi or English and follow the repair from your inbox.':'Describe a problem in Hindi or English, add a photo or recording, and follow the repair from your inbox.'}</p>
@@ -130,6 +142,7 @@ export default function Home(){
         {mediaOnly?<p>This report has no written description. Start over to replace the files.</p>:<button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>Remove attachments</button>}</>}
       {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile or link another device in My reports to review repairs or request withdrawal.</p>}
       {step==='consent'&&mode.groqCategories&&<p>JanaSetu may send a limited list of civic keywords to Groq for a category suggestion.</p>}
+      {hint&&photo&&['describe','select','category'].includes(step)&&<p role="status">Photo suggestion · <strong>{hint}</strong>. Check the category before confirming.</p>}
       {warning&&<p role="alert">{warning}</p>}
       {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
@@ -137,7 +150,7 @@ export default function Home(){
         {mode.media!=='disabled'&&<><MediaNotice mode={mode.media}/><label>Optional sample photo (JPEG or PNG, up to 4 MB)
           <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async e=>{
             const file=e.target.files?.[0]
-            setWarning('');setPhoto(undefined)
+            setWarning('');setPhoto(undefined);setHint('')
             if(!file)return
             setBusy(true)
             try{setPhoto(await preview(file))}catch(err){setWarning((err as Error).message)}finally{setBusy(false)}
@@ -159,7 +172,10 @@ export default function Home(){
           {transcript!==undefined&&<><label>Review transcript<textarea disabled={busy} value={transcript} onChange={e=>setTranscript(e.target.value)}/></label>
           <button type="button" disabled={busy||!transcript.trim()||transcript.length>500} onClick={()=>setText(transcript.trim())}>Use as description · {transcript.length}/500</button></>}
         </>}
-        {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/><button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
+        {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/>{mode.vision&&<>
+          <p>Optional check · Cloudmersive scans the photo and Cloudflare AI suggests a category. Use fictional images without faces or private details.</p>
+          <button type="button" disabled={busy} onClick={analyze}>Check photo with AI</button>
+        </>}<button type="button" className="sample" disabled={busy} onClick={()=>setPhoto(undefined)}>Remove photo</button></>}
         <button className="sample" type="button" onClick={()=>setText(sample)}>Try “{sample}”</button>
         <button disabled={busy||(!text.trim()&&(dictation||!clip)&&!photo)}>Send →</button>
       </form>:options.map(option=><button disabled={busy} key={option} onClick={()=>send(step==='consent'?'Yes':option)}>{option}</button>)}

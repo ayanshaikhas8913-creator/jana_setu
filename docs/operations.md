@@ -79,6 +79,12 @@ For local web transcription run `npm run ai:setup` once, then `npm run speech:se
 
 On HTTPS or localhost choose Record voice complaint or select an audio file. Recording stops just before 60 seconds. The browser converts microphone audio and local transcription input to mono 16 kHz PCM WAV. The API verifies the active consented description session, checks the file and rejects silence and unsupported formats. Review the result before applying it. Remove the recording to file just the text. The transcription endpoint does not save audio or text to the complaint. An attached recording is stored at final confirmation. WhatsApp transcription continues to use its separate provider flow.
 
+### Cloudflare image checks
+
+Deploy infra/vision-worker.mjs as the janasetu-vision Worker on the janasetu-indore subdomain with the AI binding named AI. Set VISION_SECRET to the same random 32-byte secret on that Worker and the API only. A different deployment must update the Worker URL in apps/api/vision.ts before setting its own secret. Never share credentials with another installation. Remove VISION_SECRET on Render to turn off image analysis while retaining uploads. Keep a scanner configured. Use fictional photos without identifying details.
+
+Citizen checks scan the preview before AI inference. Final upload scans again, so budget two scans per checked submission. Staff comparisons use existing case photos. Check /v1/capabilities for vision=true and use a synthetic photo to verify inference. A capability flag only reports configuration. The free allowance is shared across the Cloudflare account. If either provider is unavailable, continue with text and manual review.
+
 ### Groq for the hosted pilot
 
 Set a newly issued GROQ_API_KEY as a private Render environment variable. Redeploy and check POST /v1/capabilities for speechProvider=groq. With media disabled, microphone dictation accepts up to 60 seconds of 16 kHz mono PCM in a fixed WAV format. The API verifies the format and rebuilds the WAV for Groq only after consent. JanaSetu does not attach this audio to the report. Review the transcript before submitting. Files and photos still require scanning.

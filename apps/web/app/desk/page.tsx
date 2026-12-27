@@ -108,8 +108,28 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
  </div>
 }
 
+function PhotoComparison({code,round}:{code:string,round:number}){
+ const [message,setMessage]=useState('')
+ const [busy,setBusy]=useState(false)
+ async function compare(){
+   setBusy(true)
+   try{
+     const {result}=await post<{result:'improved'|'persists'|'unrelated'|'unclear'}>('staff/vision',{code,round,consent:true})
+     setMessage({improved:'The issue may look reduced.',persists:'The issue may still be visible.',unrelated:'The photos may show different locations.',unclear:'The comparison was inconclusive.'}[result])
+   }catch{setMessage('Comparison unavailable.')}
+   finally{setBusy(false)}
+ }
+ return <details><summary>Compare repair photos</summary>
+   <p>Send the original and repair photos to Cloudflare AI. Use only authorized sample photos. Review the evidence yourself before deciding.</p>
+   <button disabled={busy} onClick={compare}>{busy?'Comparing…':'Compare with AI'}</button>
+   {message&&<p role="status">{message} Manual verification required.</p>}
+ </details>
+}
+
 function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:()=>void}){
  const media=useMediaMode()
+ const [vision,setVision]=useState(false)
+ useEffect(()=>{post<{vision:boolean}>('capabilities',{}).then(r=>setVision(r.vision)).catch(()=>{})},[])
  const [note,setNote]=useState('')
  const [residentSummary,setResidentSummary]=useState('')
  const [severity,setSeverity]=useState(c.severity)
@@ -150,7 +170,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
    <h3>Linked reports · {c.reporters}</h3>
    {c.reports.map((r,i)=><blockquote key={i}>{r.description}<p>{r.match_reason}</p>
      {r.latitude!==null&&r.longitude!==null&&<p>Reported location · <strong>{r.latitude.toFixed(6)}, {r.longitude.toFixed(6)}</strong></p>}{r.pin_x!==null&&r.pin_y!==null&&<MapPin pin={{x:r.pin_x,y:r.pin_y}}/>}{r.clip&&<Player id={r.clip} code={c.code}/>}{r.photo&&<div><img src={r.photo} alt="Original sample issue"/></div>}</blockquote>)}
-   {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}</div>)}
+   {c.proof.map(p=><div key={p.round}><h3>Evidence · Attempt {p.round}</h3><p>{p.source}{p.distance_m!==null&&' · '+p.distance_m+' m'}</p><p>{p.notes}</p><small>{p.verdict||'Assessment pending'}</small><p>{p.reason}</p>{p.clip&&<Player id={p.clip} code={c.code}/>}{p.photo&&<img src={p.photo} alt="Submitted sample repair"/>}{vision&&p.photo&&c.reports[0]?.photo&&<PhotoComparison code={c.code} round={p.round}/>}</div>)}
    {c.extension_reason&&<p>Pending {c.extension_hours}-hour extension · {c.extension_reason}</p>}
    {c.review&&<p>{c.review.eligible?
      `Repair confirmations · ${c.review.confirmed} of ${c.review.eligible} active reporters. Waiting for the remaining responses.`:

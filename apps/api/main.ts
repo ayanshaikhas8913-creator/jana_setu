@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {citizenVision,staffVision,classify,inspectPhotos,visionEnabled} from './vision'
 import {linkReport,linkRequest} from './report-links'
 import {alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
 import {mediaMode} from './scan'
@@ -83,7 +84,7 @@ async function main(){
     capabilities(){
       const media=mediaMode()
       const speechProvider=media!=='disabled'&&localSpeech()?'local':voiceKey()?'groq':null
-      return {media,groqCategories:groqCategories(),speech:!!speechProvider,speechProvider,spatial:!!process.env.DATABASE_URL,hosted}
+      return {media,vision:visionEnabled(),groqCategories:groqCategories(),speech:!!speechProvider,speechProvider,spatial:!!process.env.DATABASE_URL,hosted}
     }
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}
@@ -159,6 +160,21 @@ async function main(){
       await session.logout(cookie(raw))
       res.setHeader('Set-Cookie','js_staff=; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=0')
       return {ok:true}
+    }
+    @Post('citizen/vision') @HttpCode(200)
+    vision(@Body() body:unknown){
+      return validated(citizenVision,body,data=>classify(store.db,data))
+    }
+    @Post('staff/vision') @HttpCode(200)
+    async compare(@Body() body:unknown,@Headers('cookie') raw:string){
+      const actor=await current(raw)
+      return validated(staffVision,body,async data=>{
+        const detail=await work.detail(actor,data.code)
+        const before=detail.reports[0]?.photo
+        const after=detail.proof.find(p=>p.round===data.round)?.photo
+        if(!before||!after)throw new BadRequestException()
+        return inspectPhotos([before,after])
+      })
     }
     @Post('citizen/transcribe') @HttpCode(200)
     speech(@Body() body:unknown){
@@ -278,7 +294,7 @@ async function main(){
         if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
       }
       const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')
-      if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:login?15:180))return res.sendStatus(429)
+      if(!await rate(String(key)+req.path,/\/(transcribe|vision)/.test(req.path)?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}
     next()
   })

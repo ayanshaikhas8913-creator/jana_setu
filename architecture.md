@@ -1,5 +1,9 @@
 # JanaSetu | System architecture
 
+### Photo analysis
+
+POST /v1/citizen/vision checks consent, an active draft and the scanner before re-encoding a JPEG. POST /v1/staff/vision checks staff access and loads the original and requested evidence round by case ID. Only images reach the authenticated Cloudflare Worker. No case ID, coordinates, text or identity is included. Both endpoints are advisory, limited to six requests per minute per client and route, and return no arbitrary model text. Neither modifies case state.
+
 ### Cross-device access in the Indore pilot
 
 Clients share one HTTPS deployment. POST /v1/citizen/link takes an existing reporter session to issue or cancel a code. A redemption exchanges the code for that same reporter session and its case tracking token. The database stores a unique digest and expiry in report_links, with one row per report. A conditional update consumes it atomically. Withdrawal invalidates pending codes. Devices retain the same permissions and vote identity, even on merged cases. The read-only tracking token cannot issue codes. Independent development databases do not sync.

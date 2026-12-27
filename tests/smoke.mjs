@@ -29,6 +29,7 @@ async function checkQueue(role,status){
  assert.equal(res.status,status)
 }
 await checkQueue('Dispatcher',401)
+await assert.rejects(post('staff/vision',{code:'JS-12345678',round:1,consent:true}),/returned 401/)
 assert.equal((await fetch(url+'/alerts.js')).status,200)
 assert.equal((await fetch(url+'/v1/staff/alerts',{method:'POST',headers:{'X-JanaSetu':'local','Content-Type':'application/json'},body:'{}'})).status,401)
 await post('auth/login',{role:'Ira Sen',passcode:accounts['Ira Sen']})

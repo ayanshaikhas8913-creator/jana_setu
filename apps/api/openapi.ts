@@ -11,6 +11,7 @@ import {captureInput} from './capture'
 import {alertRequest,pushRequest} from './alerts'
 import {speechInput} from './speech'
 import {linkRequest} from './report-links'
+import {citizenVision,staffVision} from './vision'
 
 const paths:Record<string,unknown>={}
 function endpoint(path:string,summary:string,body?:z.ZodType,security?:string){
@@ -27,6 +28,8 @@ function endpoint(path:string,summary:string,body?:z.ZodType,security?:string){
 }
 const empty=z.object({})
 endpoint('health','Database health')
+endpoint('citizen/vision','Suggest a category for a scanned photo with consent',citizenVision)
+endpoint('staff/vision','Compare case photos for an authorized staff reviewer',staffVision,'session')
 endpoint('ready','Database schema, rate limiter and worker readiness')
 endpoint('citizen/link','Issue, cancel or redeem a one-use report access code valid for ten minutes',linkRequest)
 endpoint('auth/start','Start OIDC flow')
