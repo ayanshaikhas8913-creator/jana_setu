@@ -1,5 +1,9 @@
 # JanaSetu | System architecture
 
+### Cross-device access in the Indore pilot
+
+Clients share one HTTPS deployment. POST /v1/citizen/link takes an existing reporter session to issue or cancel a code. A redemption exchanges the code for that same reporter session and its case tracking token. The database stores a unique digest and expiry in report_links, with one row per report. A conditional update consumes it atomically. Withdrawal invalidates pending codes. Devices retain the same permissions and vote identity, even on merged cases. The read-only tracking token cannot issue codes. Independent development databases do not sync.
+
 Revision 0.1 · 16 December 2026 · **Gate A approved** · Synthetic P0 only. Live infrastructure pending. Read [decisions.md](decisions.md) for trade-offs and sign-off.
 
 ## 1. Product contract

@@ -2,6 +2,8 @@
   "name": "janasetu",
   "private": true,
   "scripts": {
+    "setup:ai": "npm run ai:setup && npm run speech:setup",
+    "dev:ai": "concurrently -k \"node --import tsx infra/start-ai.mjs\" \"npm run web\"",
     "ai:setup": "npm install --prefix .local/ai --no-fund --no-audit --ignore-scripts @huggingface/transformers@3.8.1 && node infra/ai-download.mjs",
     "ai:check": "tsx infra/check-ai.ts",
     "speech:setup": "node infra/ai-download.mjs --speech",

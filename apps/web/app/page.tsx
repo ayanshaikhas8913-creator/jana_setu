@@ -124,7 +124,7 @@ export default function Home(){
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
       {step==='location'&&(photo||clip)&&<><p>{[photo&&'Photo',clip&&'Recording'].filter(Boolean).join(' + ')} ready for staff review.</p>
         {mediaOnly?<p>This report has no written description. Start over to replace the files.</p>:<button className="sample" disabled={busy} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>Remove attachments</button>}</>}
-      {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile to review repairs or request withdrawal.</p>}
+      {step==='consent'&&<p>Use fictional details only. Reports are stored on the pilot server. Keep this browser profile or link another device in My reports to review repairs or request withdrawal.</p>}
       {warning&&<p role="alert">{warning}</p>}
       {service==='loading'?<p role="status">Connecting to JanaSetu…</p>:service==='offline'?<><p role="alert">The reporting service is unavailable.</p><button onClick={connect}>Reconnect</button></>:error?<><p role="alert">{error}</p><button disabled={busy} onClick={()=>send(pending.current!.input)}>Retry</button></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>Track complaint →</a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>

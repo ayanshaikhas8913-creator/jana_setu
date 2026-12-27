@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {PushSettings} from '../alerts'
+import {ReportLink} from './link'
 import {post,date} from '../client'
 import type {Notice} from '../../../../packages/contracts/operations'
 
@@ -42,7 +43,8 @@ export default function Reports(){
  const visible=items.filter(i=>filter==='All'||(filter==='Unread'?i.unread>0:i.needs_vote))
  return <div className="hub">
    <small>PRIVATE INBOX · THIS BROWSER</small><h1>My reports<span>.</span></h1>
-   <p>Updates refresh every 15 seconds. Keep your original browser profile to respond to a repair.</p>
+   <p>Updates refresh every 15 seconds. To use a second device, generate a private code under the report on your first device.</p>
+   <ReportLink/>
    <div className="tabs">{['All','Unread','Needs feedback'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}<button onClick={()=>reload(n=>n+1)}>Refresh</button></div>
    {error&&<p role="alert">Some reports could not be loaded. Check the local API and refresh.</p>}
    {!ready&&!error&&<p>Checking updates…</p>}
@@ -53,6 +55,7 @@ export default function Reports(){
      <p>{r.kind} · {date(r.at)}</p>
      <p>{r.unread?r.unread+' new updates':'Up to date'}</p>
      <PushSettings session={r.session}/>
+     <ReportLink session={r.session}/>
      <Rights session={r.session}/>
      <a className="button" href={'/track#'+r.token} onClick={()=>sessionStorage.setItem('activeReporter',r.session)}>{r.needs_vote?'Review repair':'View timeline'} →</a>
    </div>)}</div>

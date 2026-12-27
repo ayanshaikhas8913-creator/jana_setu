@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {openStore} from '../apps/api/store'
+import {linkReport} from '../apps/api/report-links'
 import {InvalidInput} from '../packages/modules/intake'
 
 async function main(){
@@ -15,6 +16,11 @@ async function main(){
    await assert.rejects(send('gps:22.96,76.05'),InvalidInput)
    version=(await send('gps:22.705574,75.812219')).version
    const receipt=await send('Yes')
+   const {code}=await linkReport(store.db,{action:'issue',session})
+   const redeem=()=>linkReport(store.db,{action:'redeem',code:code!})
+   const attempts=await Promise.allSettled([redeem(),redeem()])
+   assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1)
+   assert.ok(attempts.some(a=>a.status==='rejected'&&a.reason.status===403))
    const record=await store.work.detail('Dispatcher',receipt.code!)
    assert.equal(record.ward,'Sirpur')
    assert.equal(record.department,'Public Works')

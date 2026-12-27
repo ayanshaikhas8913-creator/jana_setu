@@ -15,6 +15,7 @@ while(true){
  await new Promise(resolve=>setTimeout(resolve,1000))
 }
 let cookie=''
+assert.equal((await fetch(url+'/v1/ready')).status,200)
 
 async function post(path,body){
  const res=await fetch(url+'/v1/'+path,{method:'POST',headers:{cookie,'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -40,6 +41,9 @@ const point=cloud?'gps:22.705574,75.812219':'Chandan Nagar'
 for(const input of ['Yes','सड़क पर गड्ढा '+session.slice(0,6),'Yes',point,'Yes'])
  result=await post('demo/messages',{session,message:crypto.randomUUID(),input,version:result.version})
 const {code,token}=result
+const link=await post('citizen/link',{action:'issue',session})
+assert.deepEqual(await post('citizen/link',{action:'redeem',code:link.code}),{session,token})
+await assert.rejects(post('citizen/link',{action:'redeem',code:link.code}),/returned 403/)
 assert.equal((await post('citizen/inbox',{session})).code,code)
 assert.equal((await post('citizen/alerts',{sessions:[session]}))[0].code,code)
 const pref=await post('citizen/push',{session,device:crypto.randomUUID()})

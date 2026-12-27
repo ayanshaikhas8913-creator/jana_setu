@@ -23,12 +23,12 @@ export async function drain(db:Database,handle:(job:Job)=>Promise<void>,limit=20
    }
  }
 }
-export function startWorker(db:Database,handle:(job:Job)=>Promise<void>){
+export function startWorker(db:Database,handle:(job:Job)=>Promise<void>,heartbeat=()=>{}){
  let busy=false
  const timer=setInterval(async()=>{
    if(busy)return
    busy=true
-   try{await drain(db,handle)}catch{console.error('Job pump unavailable')}
+   try{await drain(db,async job=>{heartbeat();await handle(job)});heartbeat()}catch{console.error('Job pump unavailable')}
    finally{busy=false}
  },1500)
  timer.unref()

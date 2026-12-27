@@ -16,7 +16,7 @@ const labels=[
  'an ordinary scene with no visible civic issue'
 ]
 const root=resolve('.local/ai')
-export const modelsEnabled=()=>process.env.LOCAL_AI==='1'&&process.env.JANASETU_MODE!=='hosted'
+export const modelsEnabled=()=>process.env.LOCAL_AI==='1'&&(process.env.JANASETU_MODE!=='hosted'||(process.env.CONTAINER==='1'&&!!process.env.CLAMD_URL))
 function runtime(){
  if(!modelsEnabled())throw Error('Local AI disabled')
  const lib=createRequire(resolve(root,'package.json'))('@huggingface/transformers')

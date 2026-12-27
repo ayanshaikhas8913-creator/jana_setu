@@ -1,5 +1,9 @@
 # JanaSetu | Architecture decision register
 
+## Portable access for the Indore preview
+
+Use one deployment for shared data and isolated demo stores for local development. A ten-minute, single-use, 80-bit code lets a resident add one report on another trusted browser without collecting phone numbers. Possession grants the same access as the original browser. Individual device revocation and recovery after losing all devices require a separate identity design before real-world rollout. Keep heavy models in an optional container and run the shared text preview within the existing free service.
+
 16 December 2026 · Review draft 0.1 · [Architecture](architecture.md)
 
 **Status** — Research baseline retained. Prototype decisions approved. Local synthetic P0 implementation approved. Deployment, paid resources and production data processing remain pending.

@@ -18,6 +18,10 @@ When three neighbours report the same pothole, the road crew needs one work orde
 
 **A photo alone cannot close a case.** The default deadline runs for 48 hours from registration, including the time spent reviewing evidence. A resident who answers **No** reopens the case. Silence leaves it open.
 
+## Using another device
+
+Open the [shared Indore preview](https://janasetu-preview.onrender.com/reports) on both devices. Use fictional data only. On the first device choose **My reports → Link another device → Generate code** under one report. On the second choose **Enter a code from another device** within ten minutes. Anyone who redeems it keeps access to that report, including withdrawal. Share the read-only tracking link for status updates instead.
+
 ## Quick start
 
 Use **Node.js 24** and npm. The local app runs with embedded PostgreSQL through PGlite. You can try the entire complaint workflow without API keys, Docker or a separate database server.
@@ -29,7 +33,7 @@ npm ci
 npm run dev
 ```
 
-Open **[127.0.0.1:3000](http://127.0.0.1:3000)** once the API starts on port 4310. Use the same browser profile for reporting and feedback. Stop both servers with Ctrl+C.
+Open **[127.0.0.1:3000](http://127.0.0.1:3000)** once the API starts on port 4310. Local installs have independent databases. Codes work only within the same deployment. For optional local models, run `npm run setup:ai` once and use `npm run dev:ai` in place of `npm run dev`. See [scanner requirements](docs/operations.md). Stop both servers with Ctrl+C.
 
 > [!IMPORTANT]
 > The Indore pilot covers Sirpur, Chandan Nagar and Kalani Nagar. Use fictional details and sample media locally. Staff passcodes are in `.local/staff.json` and the Indore database is in `.local/indore-postgres`. Keep those files on your computer. Only one API process may open this database at a time.

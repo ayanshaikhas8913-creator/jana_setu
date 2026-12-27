@@ -22,7 +22,7 @@ export function poolFor(url:string){
  if([...dest.searchParams.keys()].some(k=>k.startsWith('ssl')))throw Error('Set DB_CA_PATH instead of connection-string SSL options')
  const local=['localhost','127.0.0.1','[::1]'].includes(dest.hostname)
  const pool=new Pool({connectionString:url,max:8,connectionTimeoutMillis:5000,idleTimeoutMillis:30000,statement_timeout:20000,
-   ssl:local&&!process.env.DB_CA_PATH?false:{rejectUnauthorized:true,ca:process.env.DB_CA_PATH?readFileSync(process.env.DB_CA_PATH,'utf8'):undefined}})
+   ssl:local&&!process.env.DB_CA_PATH&&!process.env.DB_CA_PEM?false:{rejectUnauthorized:true,ca:process.env.DB_CA_PATH?readFileSync(process.env.DB_CA_PATH,'utf8'):process.env.DB_CA_PEM?.replaceAll('\\n','\n')}})
  // An idle socket or a checked-out client can disconnect between queries.
  pool.on('error',()=>console.error('Database pool lost an idle connection'))
  pool.on('connect',client=>client.on('error',()=>console.error('Database connection interrupted')))

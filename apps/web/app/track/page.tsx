@@ -65,7 +65,7 @@ export default function Track(){
    finally{setBusy(false)}
  }
  return <><section><small>PUBLIC TRACKING</small><h1>Complaint <br/>status<span>.</span></h1>
-   <p>Anyone with the link can see the status. To review a repair, open it in the browser where you filed the report.</p>
+   <p>Anyone with the link can see the status. To review a repair, use the original browser or link another device in My reports.</p>
    {sessions.length>1&&<label>Saved report <select disabled={busy} value={index??0} onChange={e=>{setDisputing(false);setPhoto(undefined);setComment('');setTimeline(undefined);setIndex(Number(e.target.value))}}>{sessions.map((_,i)=><option key={i} value={i}>Reporter {i+1}</option>)}</select></label>}
    {historyData?.repair&&<div className="tile">
      <small>REPAIR · ATTEMPT {historyData.round}</small>
@@ -85,7 +85,7 @@ export default function Track(){
       <button disabled={busy} onClick={()=>vote(false)}>Reopen case</button>
       <button className="sample" disabled={busy} onClick={()=>{setDisputing(false);setComment('');setPhoto(undefined)}}>Cancel</button></>)}
    {historyData?.voted&&<p>Feedback recorded for this repair attempt.{data?.state==='Awaiting citizen'&&' Other reporters still need to respond.'}</p>}
-   {data?.state==='Awaiting citizen'&&historyData&&!historyData.repair&&<p>Feedback is available to active reporters in the browser where they filed.</p>}
+   {data?.state==='Awaiting citizen'&&historyData&&!historyData.repair&&<p>Feedback requires an active report saved in this browser.</p>}
  </section>
  <article><div className="bar">{data?.code||'Tracking'}</div><div className="body">
    {error&&<p role="alert">{error}</p>}

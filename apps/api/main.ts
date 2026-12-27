@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {linkReport,linkRequest} from './report-links'
 import {alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
 import {mediaMode} from './scan'
 import {syncAsset} from './assets'
@@ -45,13 +46,14 @@ async function main(){
   const config=process.env.WA_SECRET?waConfig.parse(process.env):null
   const channel=config?whatsapp(store,config):null
   const push=pushConfig()
+  let workerSeen=Date.now()
   startWorker(store.db,async job=>{
     if(job.kind==='push')return deliver(store.db,job,push)
     if(job.kind==='media')return syncAsset(store.db,job)
     if(job.kind==='assess')return assess(store.db,job)
     if(channel)return channel.handle(job)
     if(job.kind!=='notify')throw Error('Channel offline')
-  })
+  },()=>{workerSeen=Date.now()})
   type Response={setHeader:(name:string,value:string)=>void}
   function cookie(raw=''){return raw.match(/(?:^|; *)js_staff=([\w-]{32})(?:;|$)/)?.[1]??''}
   const session=cloud?staffSessions(store.db):sso??auth!
@@ -85,6 +87,15 @@ async function main(){
     }
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}
+    @Get('ready')
+    async ready(){
+      try{
+        await store.db.query('SELECT report_id FROM report_links LIMIT 0')
+        await rate('readiness',Number.MAX_SAFE_INTEGER)
+        if(Date.now()-workerSeen>180000)throw Error()
+        return {status:'ready'}
+      }catch{throw new ServiceUnavailableException('Service not ready')}
+    }
     @Get('auth/start')
     async begin(@Res() res:HttpResponse){
       if(!sso)throw new NotFoundException()
@@ -175,6 +186,8 @@ async function main(){
       const actor=await current(raw)
       return validated(z.object({id:z.uuid(),code:z.string().max(24)}).strict(),body,c=>work.media(actor,c.code,c.id))
     }
+    @Post('citizen/link') @HttpCode(200)
+    link(@Body() body:unknown){return validated(linkRequest,body,input=>linkReport(store.db,input))}
     @Post('citizen/privacy') @HttpCode(200)
     privacy(@Body() body:unknown){return validated<z.infer<typeof ownRequest>,unknown>(ownRequest,body,c=>ownData(store.db,c))}
     @Post('staff/privacy') @HttpCode(200)
@@ -256,7 +269,7 @@ async function main(){
     const webhook=req.path==='/v1/webhooks/whatsapp'
     if(req.method==='GET'||webhook)return next()
     const origin=req.headers.origin
-    if(origin&&(hosted?origin!==process.env.PUBLIC_ORIGIN:!/^http:\/\/(127\.0\.0\.1|localhost):(3000|3105)$/.test(origin)))return res.sendStatus(403)
+    if(origin&&(hosted?origin!==process.env.PUBLIC_ORIGIN:!/^https?:\/\/(127\.0\.0\.1|localhost):(3000|3105)$/.test(origin)))return res.sendStatus(403)
     if(req.headers['x-janasetu']!=='local')return res.sendStatus(403)
     const key=hosted?req.headers['x-forwarded-for']?.toString().split(',').at(-1)?.trim():req.socket.remoteAddress
     try{
@@ -264,7 +277,7 @@ async function main(){
         if(mediaMode()==='cloudmersive'&&req.headers['x-media-scan']!=='cloudmersive')return res.sendStatus(403)
         if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
       }
-      const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')
+      const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')
       if(!await rate(String(key)+req.path,req.path.includes('/transcribe')?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}
     next()

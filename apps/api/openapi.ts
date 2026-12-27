@@ -10,6 +10,7 @@ import {reviewRequest,ownRequest} from './privacy'
 import {captureInput} from './capture'
 import {alertRequest,pushRequest} from './alerts'
 import {speechInput} from './speech'
+import {linkRequest} from './report-links'
 
 const paths:Record<string,unknown>={}
 function endpoint(path:string,summary:string,body?:z.ZodType,security?:string){
@@ -26,6 +27,8 @@ function endpoint(path:string,summary:string,body?:z.ZodType,security?:string){
 }
 const empty=z.object({})
 endpoint('health','Database health')
+endpoint('ready','Database schema, rate limiter and worker readiness')
+endpoint('citizen/link','Issue, cancel or redeem a one-use report access code valid for ten minutes',linkRequest)
 endpoint('auth/start','Start OIDC flow')
 endpoint('auth/callback','Exchange OIDC code with PKCE, state and nonce validation')
 endpoint('auth/login','Local staff login',credentials)

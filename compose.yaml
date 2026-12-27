@@ -3,7 +3,7 @@ services:
   api:
     build: .
     restart: unless-stopped
-    env_file: .env.hosted
+    env_file: ${JANASETU_ENV_FILE:-.env.hosted}
     environment:
       JANASETU_MODE: hosted
       CLAMD_URL: tcp://scanner:3310
@@ -12,7 +12,7 @@ services:
         condition: service_healthy
     expose: ["4310"]
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:4310/v1/health').then(r=>process.exit(r.ok?0:1))"]
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4310/v1/ready').then(r=>process.exit(r.ok?0:1))"]
       interval: 15s
       retries: 5
   web:

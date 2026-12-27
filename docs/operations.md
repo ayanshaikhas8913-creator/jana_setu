@@ -1,5 +1,15 @@
 # JanaSetu deployment and operations
 
+## Running on another computer
+
+For shared data, use the same HTTPS deployment on each device. The public preview is for fictional reports only. Link reports individually from My reports before clearing browser data. A redeemed code cannot be revoked per device. Enable notifications separately on each browser.
+
+For independent development install Node 24 and Git, clone the project, run `npm ci` and `npm run dev`. Each installation generates its own demo staff credentials and database. Never copy .local or environment files into source control. For optional inference run `npm run setup:ai` once with internet access, then `npm run dev:ai`. Windows uses Defender by default. On macOS or Linux configure CLAMD_URL for a private scanner to accept real files. Without scanning use synthetic samples.
+
+For a dedicated server prepare a migrated PostgreSQL database, Redis, staff identity, private environment settings from infra/hosted.env.example and a TLS proxy for 127.0.0.1:3105 matching PUBLIC_ORIGIN. Supply the database CA as DB_CA_PEM when needed. Run `docker compose -f compose.yaml -f compose.ai.yaml up -d --build` for server-side models and ClamAV. Budget memory for the models in addition to the scanner's 4 GB limit. Omit the second file for a smaller image. Keep API and scanner ports private.
+
+Probe GET /v1/ready for database access, the rate limiter and a recent worker heartbeat. A 503 warrants checking migration history, Redis connectivity and job processing. Monitor scanner availability and delivery failures separately. CI compares restored fixture IDs. Schedule encrypted backups and rehearse a separate restore with the deployment's operators before admitting real data.
+
 ## Free text preview on Render
 
 In the [Render dashboard](https://dashboard.render.com/), choose New → Blueprint and connect `ayanshaikhas8913-creator/jana_setu` with the root `render.yaml` on main. Review the Free plan and Singapore region before creating the service. Use only synthetic data. This single service runs Next.js on the public port and the Nest API on loopback. The dashboard, citizen intake, tracking and text evidence share one origin.
@@ -41,7 +51,7 @@ Run `npm run ai:setup` from the repository root. It installs Transformers.js sep
 
 Run `npm run ai:check` to compare E5 alone with combined routing on nine synthetic complaints, inspect the sample photos and verify the evidence workflow in an in-memory database. This check uses no staff credentials. Use only synthetic data. The test set cannot measure field performance.
 
-To enable inference set `LOCAL_AI=1` in the local API environment before starting it. Keep the existing private media scanner enabled. Restart the API with the flag unset to restore the previous path. Hosted mode ignores the flag. The local runtime never downloads missing weights during requests. On model failure, the API keeps manual category selection, civic keyword matching and staff evidence review available. Run the check again after changing files.
+To enable inference set `LOCAL_AI=1` in the local API environment before starting it. Keep the existing private media scanner enabled. Restart the API with the flag unset to restore the previous path. Hosted inference requires the dedicated AI container with private ClamAV. The local runtime never downloads missing weights during requests. On model failure, the API keeps manual category selection, civic keyword matching and staff evidence review available. Run the check again after changing files.
 
 The staff desk shows an advisory CLIP category for the first available report photo. Inspect the evidence directly. Similarity scores are not probabilities of a correct diagnosis. The nearby photo alert is limited to dispatchers and supervisors. It requires the same stored photo, category and ward, and a point within 150 m of a recent open report. A matching photo alone never merges reports. Keyword alerts suggest a severity for review and leave the score unchanged.
 
@@ -65,7 +75,7 @@ Use Node 24. Install locked dependencies with npm ci, run npm run check, npm tes
 
 ## Speech
 
-For local web transcription run `npm run ai:setup` once, then `npm run speech:setup`. Start the local API with `LOCAL_AI=1` and a private scanner. The browser uses the local provider when the model is present. The first transcription loads Whisper base and can take longer. A failed local request never retries through Groq. Only one local transcription runs at a time. Hosted mode ignores the local model.
+For local web transcription run `npm run ai:setup` once, then `npm run speech:setup`. Start the local API with `LOCAL_AI=1` and a private scanner. The browser uses the local provider when the model is present. The first transcription loads Whisper base and can take longer. A failed local request never retries through Groq. Only one local transcription runs at a time. The Render preview does not run local inference.
 
 On HTTPS or localhost choose Record voice complaint or select an audio file. Recording stops just before 60 seconds. The browser converts microphone audio and local transcription input to mono 16 kHz PCM WAV. The API verifies the active consented description session, checks the file and rejects silence and unsupported formats. Review the result before applying it. Remove the recording to file just the text. The transcription endpoint does not save audio or text to the complaint. An attached recording is stored at final confirmation. WhatsApp transcription continues to use its separate provider flow.
 

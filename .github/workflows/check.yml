@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run api:spec && git diff --exit-code docs/openapi.json
+      - run: JANASETU_ENV_FILE=infra/hosted.env.example docker compose -f compose.yaml -f compose.ai.yaml config --quiet
       - run: npm test
       - run: npm run build
       - name: Verify synthetic workflow
@@ -25,6 +27,21 @@ jobs:
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3105/ > /dev/null
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS -H 'X-JanaSetu: local' -X POST http://127.0.0.1:4310/v1/auth/me
           node tests/smoke.mjs
+  portability:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test tests/links.test.ts tests/upgrade.test.ts
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -49,3 +66,13 @@ jobs:
           npm run db:wards -- data/indore-pilot/wards.geojson
           node_modules/.bin/tsx tests/postgres.integration.ts
           node_modules/.bin/tsx tests/indore.postgis.ts
+      - name: Restore isolated fixture and compare case IDs
+        run: |
+          docker exec fixture pg_dump -U postgres -Fc -f /tmp/fixture.dump postgres
+          docker exec fixture createdb -U postgres recovery
+          docker exec fixture pg_restore -U postgres --exit-on-error --single-transaction -d recovery /tmp/fixture.dump
+          for db in postgres recovery; do
+            docker exec fixture psql -U postgres -d "$db" -Atc 'SELECT code FROM city_fixture.problems ORDER BY code' > "$db.ids"
+          done
+          test -s postgres.ids
+          diff postgres.ids recovery.ids

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {cpSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {openStore} from '../apps/api/store'
@@ -11,7 +11,9 @@ import {normalize,safeTerms} from '../apps/api/intelligence'
 
 test('officer capacity, department SLA and restart preserve existing links',async()=>{
  const path=mkdtempSync(join(tmpdir(),'janasetu-test-'))
- let store=await openStore(path)
+ const copy=join(path,'restored')
+ const original=join(path,'original')
+ let store=await openStore(original)
  try{
    const manager=(body:Parameters<typeof manage>[2])=>manage(store.db,'Supervisor',body)
    await manager({action:'deadline',department:'Public Works',hours:36,extension:6,revision:0})
@@ -27,7 +29,8 @@ test('officer capacity, department SLA and restart preserve existing links',asyn
    assert.ok(!c.choices.some(o=>o.name==='Asha Rao'))
    await assert.rejects(store.work.change({role:'Dispatcher',action:'assign',code:code!,version:c.version,note:'',officer:'Asha Rao'}),Denied)
    await store.db.close()
-   store=await openStore(path)
+   cpSync(original,copy,{recursive:true})
+   store=await openStore(copy)
    assert.equal((await store.track(token!)).code,code)
  }finally{
    await store.db.close()
