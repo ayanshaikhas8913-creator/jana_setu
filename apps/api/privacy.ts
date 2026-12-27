@@ -17,6 +17,8 @@ export function ownData(db:Database,c:z.infer<typeof ownRequest>){
    if(c.action==='withdraw'){
      const current=(await tx.query<{code:string,state:string,round:number}>(`SELECT p.code,p.state,p.round
        FROM problems p JOIN memberships m ON p.code=m.code WHERE m.report_id=$1 FOR UPDATE OF p`,[r.id])).rows[0]
+     await tx.query('SELECT id FROM reports WHERE id=$1 FOR UPDATE',[r.id])
+     await tx.query('UPDATE push_devices SET subscription=null,revision=revision+1 WHERE report_id=$1 AND subscription IS NOT NULL',[r.id])
      const created=await tx.query("INSERT INTO privacy_requests(report_id,kind) SELECT $1,'withdraw' WHERE NOT EXISTS(SELECT 1 FROM privacy_requests WHERE report_id=$1) ON CONFLICT DO NOTHING RETURNING id",[r.id])
      await tx.query("UPDATE subscribers SET destination='' WHERE session_id=$1",[c.session])
      if(created.rows.length&&current?.state==='Awaiting citizen')await reconcileReview(tx,current.code,current.round)

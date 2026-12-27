@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {PushSettings} from '../alerts'
 import {post,date} from '../client'
 import type {Notice} from '../../../../packages/contracts/operations'
 
@@ -11,25 +12,37 @@ export default function Reports(){
  const [filter,setFilter]=useState('All')
  const [refresh,reload]=useState(0)
  useEffect(()=>{
-   let active=true
+   let active=true,timer:number
    async function load(){
      const ids=Object.keys(localStorage).filter(k=>/^reporters:[a-f0-9]{64}$/.test(k)).flatMap(key=>{
-       const values:string[]=JSON.parse(localStorage.getItem(key)||'[]')
-       return values.map(session=>({session,token:key.slice(10)}))
+       try{
+         const values=JSON.parse(localStorage.getItem(key)||'[]')
+         return Array.isArray(values)?values.filter(id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)).map((session:string)=>({session,token:key.slice(10)})):[]
+       }catch{return []}
      })
-     const results=await Promise.allSettled(ids.map(async item=>({...item,...await post<Notice>('citizen/inbox',{session:item.session})})))
+     const results:Item[]=[]
+     for(let i=0;i<ids.length;i+=100){
+       const batch=ids.slice(i,i+100)
+       const tokens=new Map(batch.map(item=>[item.session,item.token]))
+       const rows=await post<(Notice & {session:string})[]>('citizen/alerts',{sessions:[...tokens.keys()]})
+       results.push(...rows.map(row=>({...row,token:tokens.get(row.session)!})))
+     }
      if(!active)return
-     setItems(results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)))
+     setItems(results.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)))
      setReady(true)
-     setError(results.some(r=>r.status==='rejected'))
+     setError(results.length!==ids.length)
    }
-   load().catch(()=>{if(active)setError(true)})
-   return ()=>{active=false}
+   async function check(){
+     try{await load()}catch{if(active)setError(true)}
+     finally{if(active)timer=window.setTimeout(check,15000)}
+   }
+   void check()
+   return ()=>{active=false;clearTimeout(timer)}
  },[refresh])
  const visible=items.filter(i=>filter==='All'||(filter==='Unread'?i.unread>0:i.needs_vote))
  return <div className="hub">
    <small>PRIVATE INBOX · THIS BROWSER</small><h1>My reports<span>.</span></h1>
-   <p>Each report saved in this browser has its own updates. Keep your original browser profile to respond to a repair.</p>
+   <p>Updates refresh every 15 seconds. Keep your original browser profile to respond to a repair.</p>
    <div className="tabs">{['All','Unread','Needs feedback'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}<button onClick={()=>reload(n=>n+1)}>Refresh</button></div>
    {error&&<p role="alert">Some reports could not be loaded. Check the local API and refresh.</p>}
    {!ready&&!error&&<p>Checking updates…</p>}
@@ -39,6 +52,7 @@ export default function Reports(){
      <h2>{r.category}</h2><strong>{r.state}</strong>
      <p>{r.kind} · {date(r.at)}</p>
      <p>{r.unread?r.unread+' new updates':'Up to date'}</p>
+     <PushSettings session={r.session}/>
      <Rights session={r.session}/>
      <a className="button" href={'/track#'+r.token} onClick={()=>sessionStorage.setItem('activeReporter',r.session)}>{r.needs_vote?'Review repair':'View timeline'} →</a>
    </div>)}</div>

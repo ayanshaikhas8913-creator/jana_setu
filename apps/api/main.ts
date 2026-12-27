@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import {alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
 import {mediaMode} from './scan'
 import {syncAsset} from './assets'
 import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
@@ -43,7 +44,9 @@ async function main(){
   const rate=await limits(process.env.REDIS_URL)
   const config=process.env.WA_SECRET?waConfig.parse(process.env):null
   const channel=config?whatsapp(store,config):null
+  const push=pushConfig()
   startWorker(store.db,async job=>{
+    if(job.kind==='push')return deliver(store.db,job,push)
     if(job.kind==='media')return syncAsset(store.db,job)
     if(job.kind==='assess')return assess(store.db,job)
     if(channel)return channel.handle(job)
@@ -188,6 +191,20 @@ async function main(){
     async policies(@Body() body:unknown,@Headers('cookie') raw:string){
       const role=await current(raw)
       return validated(policyInput,body,c=>policies(store.db,role,c))
+    }
+    @Post('staff/alerts') @HttpCode(200)
+    async alerts(@Headers('cookie') raw:string){
+      const actor=await session.resolve(cookie(raw),false)
+      if(!actor)throw new UnauthorizedException()
+      return {actor,events:await staffAlerts(store.db,actor)}
+    }
+    @Post('citizen/alerts') @HttpCode(200)
+    updates(@Body() body:unknown){
+      return validated(alertRequest,body,data=>citizenAlerts(store.db,data.sessions))
+    }
+    @Post('citizen/push') @HttpCode(200)
+    pushSettings(@Body() body:unknown){
+      return validated(pushRequest,body,data=>preference(store.db,data,push?.publicKey))
     }
     @Post('citizen/inbox') @HttpCode(200) @Header('Cache-Control','no-store')
     inbox(@Body() body:unknown){

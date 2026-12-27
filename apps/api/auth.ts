@@ -16,14 +16,14 @@ export function localAccounts(path:string){
 export function sessions(accounts:Record<Role,string>,now=Date.now){
  const active=new Map<string,{role:Role,issued:number,last:number}>()
  const failures=new Map<Role,{count:number,until:number}>()
- function resolve(token:string){
+ function resolve(token:string,touch=true){
    const s=active.get(token)
    if(!s)return
    if(now()-s.last>=900000||now()-s.issued>=28800000){
      active.delete(token)
      return
    }
-   s.last=now()
+   if(touch)s.last=now()
    return s.role
  }
  function login(role:Role,passcode:string){

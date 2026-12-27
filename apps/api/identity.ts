@@ -47,8 +47,9 @@ export function staffSessions(db:Database){
     await db.query('INSERT INTO access_sessions(digest,actor,subject) VALUES($1,$2,$3)',[digest(token),actor,subject])
     return token
   },
-  async resolve(token:string){
+  async resolve(token:string,touch=true){
     if(!token)return
+    if(!touch)return (await db.query<{actor:Role}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]?.actor
     return (await db.query<{actor:Role}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours' RETURNING actor`,[digest(token)])).rows[0]?.actor
   },
   async logout(token:string){

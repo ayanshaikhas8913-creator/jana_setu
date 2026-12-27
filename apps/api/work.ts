@@ -70,6 +70,10 @@ export function workflow(db:PGlite,spatial=false){
         const pending=await tx.query<{code:string}>(`UPDATE reminders r SET sent_at=now() FROM problems p WHERE r.code=p.code AND r.round=p.round AND p.state='Awaiting citizen' AND r.sent_at IS NULL AND r.due_at<=now() RETURNING r.code`)
         for(const row of pending.rows)await record(tx,row.code,'Citizen response requested','System')
         await refreshScores(tx)
+        const soon=await tx.query<{code:string}>(`UPDATE problems SET warned_due_at=due_at
+          WHERE state<>'Resolved' AND due_at>now() AND due_at<=now()+interval '2 hours'
+          AND warned_due_at IS DISTINCT FROM due_at RETURNING code`)
+        for(const item of soon.rows)await record(tx,item.code,'Deadline approaching','System')
         const due=await tx.query<{code:string}>("UPDATE problems SET escalated=true WHERE due_at<=now() AND state<>'Resolved' AND NOT escalated RETURNING code")
         for(const item of due.rows) await record(tx,item.code,'Deadline exceeded','System')
       })

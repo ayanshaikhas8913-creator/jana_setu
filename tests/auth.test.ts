@@ -18,6 +18,8 @@ test('throttling, staff identity, session rotation, revocation and idle timeout'
  auth.logout(b)
  assert.equal(auth.resolve(b),undefined)
  const c=login()
- time+=900000
+ time+=800000
+ assert.equal(auth.resolve(c,false),'Dispatcher')
+ time+=100000
  assert.equal(auth.resolve(c),undefined)
 })

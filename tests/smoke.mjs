@@ -28,6 +28,8 @@ async function checkQueue(role,status){
  assert.equal(res.status,status)
 }
 await checkQueue('Dispatcher',401)
+assert.equal((await fetch(url+'/alerts.js')).status,200)
+assert.equal((await fetch(url+'/v1/staff/alerts',{method:'POST',headers:{'X-JanaSetu':'local','Content-Type':'application/json'},body:'{}'})).status,401)
 await post('auth/login',{role:'Ira Sen',passcode:accounts['Ira Sen']})
 await checkQueue('Dispatcher',403)
 await post('auth/logout',{})
@@ -39,6 +41,10 @@ for(const input of ['Yes','सड़क पर गड्ढा '+session.slice(0
  result=await post('demo/messages',{session,message:crypto.randomUUID(),input,version:result.version})
 const {code,token}=result
 assert.equal((await post('citizen/inbox',{session})).code,code)
+assert.equal((await post('citizen/alerts',{sessions:[session]}))[0].code,code)
+const pref=await post('citizen/push',{session,device:crypto.randomUUID()})
+assert.equal(pref.enabled,false)
+assert.ok(!('privateKey' in pref))
 const overview=await post('overview',{})
 assert.ok(overview.length>0)
 assert.ok(overview.every(row=>!('description' in row)&&!('code' in row)))
@@ -46,6 +52,9 @@ assert.ok(token)
 const officer='Dev Shah'
 for(const [role,action] of [['Dispatcher','assign'],[officer,'start'],[officer,'proof'],['Supervisor','accept']]){
  await post('auth/login',{role,passcode:accounts[role]})
+ const feed=await post('staff/alerts',{})
+ assert.equal(feed.actor,role)
+ assert.ok(feed.events.some(event=>event.code===code))
  const {version,snapshot}=await post('demo/queue',{role,code})
  assert.ok(snapshot.weights)
  if(action==='proof'){

@@ -266,3 +266,7 @@ The API loads the optional E5 and CLIP runtime on demand in the local process. E
 ### Work transfers and resident review
 
 The case transaction locks the problem before applying a version-checked staff command. Transfers recheck capacity, remove the former officer's case access and preserve evidence, history and the due date. Staff details expose aggregate confirmation counts during review. Public tracking omits officer notes and individual votes. Withdrawal and voting take the same problem lock before counting active reporters. The last withdrawal cannot resolve a case with no active reporters. Reinspection preserves earlier rounds and new evidence starts the next round.
+
+### Pilot notification boundaries
+
+A PostgreSQL trigger on problem_status_events inserts per-device jobs atomically with the event. push_devices associates each subscription with a report and random browser device ID. The worker retrieves endpoints only at delivery and checks the subscription revision, report withdrawal and event freshness. The API serves citizen updates by private session and staff alerts by active role and current ownership. Browser clients poll in batches. Staff desktop alerts require an open desk. Resident push uses the service worker and a separate signing pair per environment. See [delivery operations](docs/operations.md#notification-delivery).

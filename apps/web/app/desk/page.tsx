@@ -4,6 +4,7 @@ import {roles,officers,factors,type Role,type Action,type Summary,type Detail} f
 import {post,date} from '../client'
 import './desk.css'
 
+import {StaffAlerts} from '../alerts'
 import {Camera} from './camera'
 import {Operations,describe} from './operations'
 import {departments} from '../../../../packages/contracts/operations'
@@ -89,6 +90,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    <button onClick={()=>reload(refresh+1)}>Refresh</button></div>
    <p>Indore pilot · Use fictional cases only. Sign out to change accounts.</p>
    {(role==='Dispatcher'||role==='Supervisor')&&<div className="tabs"><button aria-pressed={!insights} onClick={()=>setInsights(false)}>Case queue</button><button aria-pressed={insights} onClick={()=>setInsights(true)}>Insights & policies</button></div>}
+   <StaffAlerts role={role} open={code=>{setInsights(false);setDept('');setSearch('');setFilter('All');select(code);reload(n=>n+1)}}/>
    {insights?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
    <div className="metrics">{[['Open',open.length],['Review',open.filter(c=>c.state==='Evidence review'||c.extension_reason).length],['Escalated',open.filter(c=>c.escalated).length],['Resolved',rows.length-open.length]].map(([label,n])=>
      <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(String(label))}>{label}<strong>{n}</strong></button>)}</div>

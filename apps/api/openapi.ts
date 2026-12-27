@@ -8,6 +8,7 @@ import {notification,policyInput} from './operations'
 import {settings} from './management'
 import {reviewRequest,ownRequest} from './privacy'
 import {captureInput} from './capture'
+import {alertRequest,pushRequest} from './alerts'
 import {speechInput} from './speech'
 
 const paths:Record<string,unknown>={}
@@ -42,6 +43,9 @@ endpoint('demo/votes','Linked reporter decision',feedback)
 endpoint('tracking/resolve','Resolve public tracking link',z.object({token:z.string().regex(/^[a-f0-9]{64}$/)}))
 endpoint('tracking/timeline','Read redacted case events and optional personal voting status',timeline)
 endpoint('citizen/privacy','Request withdrawal, status or export',ownRequest)
+endpoint('citizen/alerts','Latest updates for up to 100 private report sessions',alertRequest)
+endpoint('citizen/push','Read, enable or disable browser push for one device and report. Send null to disable.',pushRequest)
+endpoint('staff/alerts','Recent staff events without renewing idle time',empty,'session')
 endpoint('citizen/inbox','Read notifications and update read position',notification)
 endpoint('staff/settings','Roster and SLA rules',settings,'session')
 endpoint('staff/privacy','Review requests for content redaction',reviewRequest,'session')

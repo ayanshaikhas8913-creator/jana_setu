@@ -108,3 +108,13 @@ For a hosted PostgreSQL database configure a dedicated PostgreSQL service profil
 ## Release limits
 
 The hosted path requires independent testing. Real privacy controls, tenant-specific staff provisioning beyond the named slots, alternate language services, external secure evidence storage and malware isolation, audit retention locks, traffic/load tests and incident procedures are not certified by the local build. Redaction removes selected citizen content from active records and does not erase backups or third-party copies. Local and hosted deployments must remain separate. Use synthetic fixtures until these checks and jurisdiction approvals are complete.
+
+### Notification delivery
+
+My reports batches up to 100 private report sessions per request. It refreshes every 15 seconds while open. The staff desk polls the latest 40 events across authorized cases at the same interval without extending idle sessions. Officers only see cases currently assigned to them. Staff desktop notifications require opt-in for that signed-in desk session. They stop when the desk closes or the session expires. The alert history links to the existing case view.
+
+Under My reports, expand Browser alerts on a saved report to opt in or turn off delivery for this device. The service worker shows a generic message and opens My reports. Supported destinations are the configured Google, Mozilla and Apple push origins. An active HTTPS origin or loopback and browser permission are required. The browser push service receives subscription metadata. No complaint text or report links are included in the push message.
+
+Local development generates a signing pair under .local/push-keys.json. Keep it private. Hosted Web Push uses VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT configured on the Render service. Keep the pair stable across deploys. Fresh installations can generate a pair using web-push and store it directly in a secret manager. Missing configuration disables new hosted subscriptions. Treat a rotation as requiring browser resubscription.
+
+The worker skips superseded, read and expired updates. A withdrawn report clears its subscriptions. A 404 or 410 retires an endpoint. Other failures use the existing six-attempt job policy with supervisor retry. Delivery is best effort and can repeat after a crash. Inspect failed jobs from the supervisor desk. The one-minute deadline sweep sends one approaching-deadline event per due date during the final two hours and keeps the existing overdue escalation and 24-hour repair reminders. Sleeping free instances can delay or miss time windows. No WhatsApp sender is required.
