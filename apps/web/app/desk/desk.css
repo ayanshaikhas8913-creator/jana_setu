@@ -1,4 +1,11 @@
 /* Generated using AppDeploy UI skill */
+.desk .googleLogin{margin-top:0;background:var(--card);border:1px solid var(--field);color:var(--ink)}
+.googleLogin span{color:#3274da;font-weight:800;font-size:19px}
+.desk .googleNote{font-size:13px;text-align:center;margin:6px 0 16px}
+.loginDivider{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.loginDivider:before,.loginDivider:after{content:'';height:1px;background:var(--line);flex:1}
+.desk .office.previewOffice{display:block}
+.previewOffice #samples{scroll-margin-top:95px}
 .desk p{max-width:none}
 .desk button,.desk select,.desk input{font-size:14px;padding:11px 14px;border-radius:10px}
 .desk label{display:block;margin-top:12px}

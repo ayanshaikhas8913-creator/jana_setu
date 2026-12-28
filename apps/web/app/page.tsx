@@ -36,7 +36,7 @@ export default function Home(){
        <p>{t('From a broken streetlight to a missed garbage pickup, report it here and follow the repair from start to finish.','खराब स्ट्रीट लाइट से लेकर कचरे तक, यहाँ समस्या दर्ज करें और काम की प्रगति देखें।')}</p>
        <div className="heroActions"><a className="button" href="/report"><FilePenLine size={19}/>{t('Report an issue','शिकायत दर्ज करें')}<ArrowRight size={18}/></a>
        <a href="/reports" className="button secondary"><Route size={19}/>{t('Track my reports','मेरी रिपोर्ट देखें')}</a></div>
-       <div className="pilotNote"><ShieldCheck size={16}/>{t('No login needed. Use fictional details for this pilot.','लॉगिन ज़रूरी नहीं। केवल काल्पनिक जानकारी दें।')}</div>
+       <div className="pilotNote"><ShieldCheck size={16}/>{t('No login needed. Counts include sample reports. Use fictional details.','लॉगिन ज़रूरी नहीं। आँकड़ों में नमूना रिपोर्ट भी हैं। केवल काल्पनिक जानकारी दें।')}</div>
      </div>
    </section>
    <div className="wrap landingContent">

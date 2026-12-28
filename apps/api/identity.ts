@@ -2,7 +2,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {ForbiddenException,UnauthorizedException} from '@nestjs/common'
 import {z} from 'zod'
 import type {Database} from './database'
-import {roles,type Role} from '../../packages/contracts/work'
+import {roles,type DeskRole} from '../../packages/contracts/work'
 
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex')
 export const identityConfig=z.object({
@@ -42,15 +42,15 @@ export async function identity(db:Database,config:z.infer<typeof identityConfig>
 
 export function staffSessions(db:Database){
  return {
-  async issue(actor:Role,subject:string){
+  async issue(actor:DeskRole,subject:string){
     const token=randomBytes(24).toString('base64url')
     await db.query('INSERT INTO access_sessions(digest,actor,subject) VALUES($1,$2,$3)',[digest(token),actor,subject])
     return token
   },
   async resolve(token:string,touch=true){
     if(!token)return
-    if(!touch)return (await db.query<{actor:Role}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]?.actor
-    return (await db.query<{actor:Role}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours' RETURNING actor`,[digest(token)])).rows[0]?.actor
+    if(!touch)return (await db.query<{actor:DeskRole}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]?.actor
+    return (await db.query<{actor:DeskRole}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours' RETURNING actor`,[digest(token)])).rows[0]?.actor
   },
   async logout(token:string){
     await db.query('UPDATE access_sessions SET revoked=true WHERE digest=$1',[digest(token)])

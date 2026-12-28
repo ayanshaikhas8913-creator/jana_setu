@@ -62,6 +62,7 @@ async function main(){
   async function current(raw:string){
     const role=await resolve(raw)
     if(!role)throw new UnauthorizedException()
+    if(role==='Viewer')throw new ForbiddenException()
     return role
   }
   const work=store.work
@@ -190,6 +191,14 @@ async function main(){
     }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
     overview(){return readOverview()}
+    @Post('staff/samples') @HttpCode(200)
+    async samples(@Headers('cookie') raw:string){
+      if(await resolve(raw)!=='Viewer')throw new ForbiddenException()
+      return (await store.db.query(`SELECT c.code,c.ward,c.category,c.state,c.registered_at,c.escalated,c.description,
+        (SELECT score FROM snapshots WHERE code=c.code ORDER BY id DESC LIMIT 1) AS score
+        FROM cases c JOIN reports r ON r.id=c.report_id
+        WHERE r.consent_version='synthetic-preview-v1' ORDER BY c.registered_at DESC`)).rows
+    }
     @Post('staff/audit') @HttpCode(200) @Header('Cache-Control','no-store')
     async audit(@Headers('cookie') raw:string){
       if(await current(raw)!=='Supervisor')throw new ForbiddenException()
@@ -228,6 +237,7 @@ async function main(){
     async alerts(@Headers('cookie') raw:string){
       const actor=await session.resolve(cookie(raw),false)
       if(!actor)throw new UnauthorizedException()
+      if(actor==='Viewer')throw new ForbiddenException()
       return {actor,events:await staffAlerts(store.db,actor)}
     }
     @Post('citizen/alerts') @HttpCode(200)

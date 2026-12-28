@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {roles,officers,factors,type Role,type Action,type Summary,type Detail} from '../../../../packages/contracts/work'
+import {roles,officers,factors,type DeskRole,type PreviewCase,type Role,type Action,type Summary,type Detail} from '../../../../packages/contracts/work'
 import {post,date} from '../client'
 import './desk.css'
 
@@ -17,17 +17,42 @@ import {MapPin} from '../pin'
 import {ClipInput,Player,MediaNotice,useMediaMode} from '../clip'
 import {preview} from '../photo'
 import {CloudLogin,type CloudConfig} from './cloud-login'
+function PreviewDesk({logout,error}:{logout:()=>void,error:string}){
+ const [rows,setRows]=useState<PreviewCase[]>()
+ const [failed,setFailed]=useState(false)
+ const [ward,choose]=useState('')
+ const [filter,select]=useState('All')
+ const [id,open]=useState('')
+ useEffect(()=>{post<PreviewCase[]>('staff/samples',{}).then(setRows).catch(()=>setFailed(true))},[])
+ const scoped=rows?.filter(c=>!ward||c.ward===ward)??[]
+ const visible=scoped.filter(c=>filter==='All'||(filter==='Open'?c.state!=='Resolved':filter==='Escalated'?c.escalated&&c.state!=='Resolved':c.state===filter))
+ const detail=scoped.find(c=>c.code===id)
+ function scroll(){requestAnimationFrame(()=>document.getElementById('samples')?.scrollIntoView({block:'start'}))}
+ function inspect(code:string){open(code);select('All');scroll()}
+ return <div className="desk"><div className="office previewOffice"><div>
+   <div className="heading"><div><small>INDORE · INSTITUTE VIEWER</small><h1>Staff preview</h1><p>Read-only access to sample complaints.</p></div>
+   <button onClick={logout}><LogOut size={17}/> Sign out</button></div>
+   {error&&<p role="alert">{error}</p>}
+   {failed?<p role="alert">Couldn’t load sample cases. Please refresh.</p>:!rows?<p>Loading cases…</p>:<>
+    <Dashboard rows={scoped} all={rows} ward={ward} choose={w=>{choose(w);open('')}} open={inspect} filter={name=>{select(name);open('');scroll()}}/>
+    <section className="officeCard" id="samples"><h2>{filter} sample cases</h2>
+      {detail&&<p role="status"><strong>{detail.code} · {detail.ward}</strong> {detail.description}</p>}
+      <CaseTable rows={visible} open={inspect}/>
+    </section>
+   </>}
+ </div></div></div>
+}
 export default function Desk(){
  const [cloud,setCloud]=useState<CloudConfig>()
  const [sso,setSSO]=useState(false)
- const [actor,setActor]=useState<Role|null>()
+ const [actor,setActor]=useState<DeskRole|null>()
  const [role,setRole]=useState<Role>('Dispatcher')
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  useEffect(()=>{
    const expire=()=>{setActor(null);setError('Session expired. Sign in again.')}
    window.addEventListener('staff-expired',expire)
-   post<{role:Role|null,sso:boolean,supabase?:CloudConfig}>('auth/me',{}).then(r=>{setCloud(r.supabase);setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Unable to connect. Please reload the page.')})
+   post<{role:DeskRole|null,sso:boolean,supabase?:CloudConfig}>('auth/me',{}).then(r=>{setCloud(r.supabase);setSSO(r.sso);setActor(r.role)}).catch(()=>{setActor(null);setError('Unable to connect. Please reload the page.')})
    return ()=>window.removeEventListener('staff-expired',expire)
  },[])
  async function logout(){
@@ -37,6 +62,7 @@ export default function Desk(){
  if(actor===undefined)return <p className="skeleton">Checking staff access…</p>
  if(!actor&&cloud)return <><section><small>INDORE · MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1><p>Sign in to manage assignments, check deadlines and review repair evidence.</p><img className="skyline" src="/indore.webp" alt=""/></section><CloudLogin config={cloud} onLogin={setActor}/></>
  if(!actor&&sso)return <section><h1>Staff access</h1><a className="button" href="/v1/auth/start">Sign in with government account</a></section>
+ if(actor==='Viewer')return <PreviewDesk logout={logout} error={error}/>
  if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/></div>
  return <><section><small>MUNICIPAL OPERATIONS</small><h1>Staff sign in<span>.</span></h1>
    <p>Choose your local account. Dispatchers assign work, officers submit evidence and supervisors review repairs.</p>

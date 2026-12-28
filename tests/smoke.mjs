@@ -23,6 +23,7 @@ async function post(path,body){
  if(path==='auth/login')cookie=res.headers.get('set-cookie').split(';')[0]
  return res.json()
 }
+await assert.rejects(post('staff/samples',{}),/returned 403/)
 const features=await post('capabilities',{})
 assert.equal(typeof features.speech,'boolean')
 assert.doesNotMatch(JSON.stringify(features),/provider|groq|cloudmersive|cloudflare|whisper/i)

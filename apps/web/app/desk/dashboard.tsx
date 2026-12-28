@@ -1,9 +1,9 @@
-import type {Summary} from '../../../../packages/contracts/work'
+import type {Summary,PreviewCase} from '../../../../packages/contracts/work'
 import {ArrowUpRight,ChartPie,ClipboardList,Clock3,TriangleAlert,CircleCheck,Download,Printer} from 'lucide-react'
 import {Wards} from '../wards'
 import {date} from '../client'
 const palette=['#00834a','#3d82d9','#e89725','#7c59ce','#12a6a0','#ba5250','#49627d','#986230','#c65a96','#91a325']
-type Props={rows:Summary[],open:(code:string)=>void}
+type Props={rows:PreviewCase[],open:(code:string)=>void}
 export function CaseTable({rows,open}:Props){
  return <div className="tableScroll"><table><thead><tr>{['Report ID','Issue','Ward','Priority score','Status','Reported'].map(label=><th key={label}>{label}</th>)}</tr></thead>
  <tbody>{rows.map(c=><tr key={c.code}>
@@ -25,7 +25,7 @@ export function Export({rows}:{rows:Summary[]}){
  }
  return <div className="downloads"><button disabled={!rows.length} onClick={save}><Download size={16}/>Export CSV</button><button className="secondary" onClick={()=>window.print()}><Printer size={16}/>Print</button></div>
 }
-export function Dashboard({rows,open,filter,all,ward,choose}:{filter:(name:string)=>void,all:Summary[],ward:string,choose:(name:string)=>void}&Props){
+export function Dashboard({rows,open,filter,all,ward,choose}:{filter:(name:string)=>void,all:PreviewCase[],ward:string,choose:(name:string)=>void}&Props){
  const pending=rows.filter(r=>r.state!=='Resolved')
  const byCategory=Array.from(new Set(rows.map(r=>r.category))).map(name=>({name,n:rows.filter(r=>r.category===name).length})).sort((a,b)=>b.n-a.n)
  let percent=0
