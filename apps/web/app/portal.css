@@ -83,6 +83,18 @@ a.secondary,button.secondary{background:var(--card);border:1px solid var(--field
 .reportTitle{margin:0 0 22px}
 .reportTitle p{margin:0}
 .wizard .bar{display:none}
+.wizard .voiceHelp,.wizard .recorded{padding:14px 16px;background:var(--wash);border-radius:12px;margin:14px 0;text-align:left}
+.voiceHelp label{display:flex;align-items:center;gap:10px;margin:6px 0 0;min-height:36px;cursor:pointer}
+.voiceHelp input{width:20px;height:20px;margin:0;accent-color:var(--green)}
+.wizard .voiceHelp p,.wizard form p{font-size:14px;line-height:1.55;margin:5px 0}
+.wizard .recorded audio{display:block;width:100%;margin-top:12px}
+.wizard .recorded button{border-color:var(--field);background:var(--card)}
+.wizard form label small{float:right}
+.wizard form [role=status]:not(:empty){display:block;margin:10px 0;color:var(--green)}
+.locationTools details{margin-top:14px;text-align:left}
+.locationTools summary{padding:10px 0;cursor:pointer}
+.locationTools small{display:block;margin:6px 0}
+.wizard .formWarning{padding:10px;border-left:3px solid currentColor;text-align:left}
 .wizard .steps{padding:24px 4% 18px;border-bottom:1px solid var(--line)}
 .wizard .body{padding:24px 5% 28px}
 .wizard h2{font-size:22px;margin:16px 0 10px}

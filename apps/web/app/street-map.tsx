@@ -1,9 +1,11 @@
 import {useEffect,useRef,useState} from 'react'
+import {useEnglish} from './shell'
 import L from 'leaflet'
 import {post} from './client'
 import 'leaflet/dist/leaflet.css'
 
 export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(value:string)=>void}){
+ const en=useEnglish()
  const container=useRef<HTMLDivElement>(null)
  const map=useRef<L.Map|null>(null)
  const [failed,setFailed]=useState(false)
@@ -44,9 +46,9 @@ export default function StreetMap({coords,onSelect}:{coords:string,onSelect:(val
    return ()=>{marker.remove()}
  },[coords])
  return <div>
-   <p>{coverage==='ready'?'Tap inside the shaded area, then select Find ward.':coverage==='loading'?'Loading ward boundaries…':'Ward boundaries unavailable. Tap a point to check it.'}</p>
+   <p>{coverage==='ready'?(en?'Tap inside the shaded area to place a pin.':'रंगीन क्षेत्र में पिन लगाएँ।'):coverage==='loading'?(en?'Loading wards…':'वार्ड लोड हो रहे हैं…'):(en?'Tap a point to check it.':'जगह जाँचने के लिए नक्शे पर चुनें।')}</p>
    <div ref={container} aria-label="Issue location map" style={{height:320,isolation:'isolate'}}/>
-   {coverage==='ready'&&<button type="button" onClick={()=>map.current?.fitBounds(bounds.current!,{padding:[14,14]})}>Show supported area</button>}
-   {failed&&<small role="status">Some map tiles could not load. Enter coordinates above.</small>}
+   {coverage==='ready'&&<button type="button" onClick={()=>map.current?.fitBounds(bounds.current!,{padding:[14,14]})}>{en?'Show pilot wards':'पायलट वार्ड दिखाएँ'}</button>}
+   {failed&&<small role="status">{en?'Map incomplete. You can enter coordinates below.':'नक्शा अधूरा है। नीचे निर्देशांक भर सकते हैं।'}</small>}
  </div>
 }

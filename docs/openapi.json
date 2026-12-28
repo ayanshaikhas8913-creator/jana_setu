@@ -623,7 +623,7 @@
     },
     "/v1/capabilities": {
       "post": {
-        "summary": "Configured integrations including media mode (disabled, demo, private or cloudmersive). For cloudmersive, disclose external scanning and send X-Media-Scan=cloudmersive with attachments.",
+        "summary": "Reporting options. For external media, disclose scanning and send X-Media-Scan=external with attachments.",
         "security": [],
         "parameters": [
           {
@@ -779,7 +779,7 @@
     },
     "/v1/citizen/transcribe": {
       "post": {
-        "summary": "Opt-in transcription. Local mode requires 16 kHz mono 16-bit PCM WAV. Omitted provider selects Groq for legacy clients.",
+        "summary": "Transcribe with consent. Omit provider for automatic selection. When pcm is true supply 16 kHz mono 16-bit PCM WAV.",
         "security": [],
         "parameters": [
           {

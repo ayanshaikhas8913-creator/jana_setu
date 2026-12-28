@@ -11,32 +11,35 @@ export function useMediaMode(){
 
 export function MediaNotice({mode}:{mode:MediaMode}){
  const en=useEnglish()
- if(mode==='cloudmersive')return <p>{en?'Cloudmersive scans files for malware. Use samples only, or skip attachments to avoid this transfer.':'फ़ाइलें जाँच के लिए Cloudmersive को भेजी जाएँगी। केवल नमूना फ़ाइलें चुनें या यह चरण छोड़ दें।'}</p>
- if(mode==='demo')return <p>Local demo without malware scanning. Use trusted sample files only.</p>
+ if(mode==='external')return <p>{en?'An external service checks attachments for safety. Use sample files without personal details.':'फ़ाइलें जाँच के लिए बाहरी सेवा को भेजी जाएँगी। केवल नमूना फ़ाइलें चुनें या यह चरण छोड़ दें।'}</p>
+ if(mode==='demo')return <p>{en?'Use trusted samples only. Files are not scanned.':'केवल भरोसेमंद नमूने चुनें। फ़ाइल की जाँच नहीं होगी।'}</p>
  return null
 }
 
-export function ClipInput({onChange,disabled,onBusy}:{onChange:(clip?:string)=>void,disabled:boolean,onBusy:(value:boolean)=>void}){
+export function ClipInput({onChange,disabled,onBusy,kind}:{onChange:(clip?:string)=>void,disabled:boolean,onBusy:(value:boolean)=>void,kind?:'voice'|'video'}){
  const en=useEnglish()
  const [status,setStatus]=useState('')
- return <><label>{en?'Voice note or video · up to 3 MB and 60 seconds':'आवाज़ या वीडियो · अधिकतम 3 MB और 60 सेकंड'}
-  <input type="file" accept=".mp3,.wav,.ogg,.webm,.mp4,.m4a" disabled={disabled} onChange={e=>{
+ const title=kind==='voice'?(en?'Upload audio':'ऑडियो जोड़ें'):kind==='video'?(en?'Upload video':'वीडियो जोड़ें'):(en?'Voice note or video':'आवाज़ या वीडियो')
+ const attached=en?'Attached for staff review.':'कर्मचारी की समीक्षा के लिए जोड़ा गया।'
+ return <><label>{title} · {en?'up to 3 MB and 60 seconds':'अधिकतम 3 MB और 60 सेकंड'}
+  <input type="file" accept={kind==='voice'?'audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,.m4a':kind==='video'?'video/mp4,video/webm':'.mp3,.wav,.ogg,.webm,.mp4,.m4a'} disabled={disabled} onChange={e=>{
     const file=e.target.files?.[0]
     e.target.value=''
-    onChange()
-    if(!file){setStatus('');return}
-    if(file.size>3000000||file.size<32){setStatus('Choose a smaller valid clip.');return}
+    if(!file)return
+    if(file.size>3000000||file.size<32||kind&&file.type&&!file.type.startsWith(kind==='voice'?'audio/':'video/')){
+      setStatus(en?'Check the file type and size.':'फ़ाइल का प्रकार और आकार जाँचें।');return
+    }
     const reader=new FileReader()
     onBusy(true)
+    setStatus(en?'Reading…':'फ़ाइल खुल रही है…')
+    reader.onload=()=>{onChange(String(reader.result).split(',')[1]);setStatus(attached)}
+    reader.onerror=()=>setStatus(en?'Could not load clip.':'फ़ाइल नहीं खुली।')
     reader.onloadend=()=>onBusy(false)
-    setStatus('Reading…')
-    reader.onload=()=>{onChange(String(reader.result).split(',')[1]);setStatus('Attached for staff review.')}
-    reader.onerror=()=>setStatus('Could not load clip.')
     reader.readAsDataURL(file)
   }}/>
   <span role="status">{status}</span>
  </label>
- {status==='Attached for staff review.'&&<button type="button" className="sample" disabled={disabled} onClick={()=>{onChange();setStatus('')}}>Remove recording</button>}
+ {!kind&&status===attached&&<button type="button" className="sample" disabled={disabled} onClick={()=>{onChange();setStatus('')}}>Remove recording</button>}
  </>
 }
 export function Player({id,code}:{id:string,code:string}){

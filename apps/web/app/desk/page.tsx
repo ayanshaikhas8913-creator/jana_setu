@@ -32,7 +32,7 @@ export default function Desk(){
  },[])
  async function logout(){
    try{await post('auth/logout',{});setActor(null);setError('')}
-   catch{setError('Sign out failed. Retry when the API is available.')}
+   catch{setError('Sign out failed. Please check your connection and try again.')}
  }
  if(actor===undefined)return <p className="skeleton">Checking staff access…</p>
  if(!actor&&cloud)return <><section><small>INDORE · MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1><p>Sign in to manage assignments, check deadlines and review repair evidence.</p><img className="skyline" src="/indore.webp" alt=""/></section><CloudLogin config={cloud} onLogin={setActor}/></>
@@ -140,7 +140,7 @@ function PhotoComparison({code,round}:{code:string,round:number}){
    finally{setBusy(false)}
  }
  return <details><summary>Compare repair photos</summary>
-   <p>Send the original and repair photos to Cloudflare AI. Use only authorized sample photos. Review the evidence yourself before deciding.</p>
+   <p>An external service compares the original and repair photos. Use only authorized sample photos. Review the evidence yourself before deciding.</p>
    <button disabled={busy} onClick={compare}>{busy?'Comparing…':'Compare with AI'}</button>
    {message&&<p role="status">{message} Manual verification required.</p>}
  </details>

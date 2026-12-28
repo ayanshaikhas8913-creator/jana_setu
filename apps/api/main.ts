@@ -83,8 +83,8 @@ async function main(){
     @Post('capabilities') @HttpCode(200)
     capabilities(){
       const media=mediaMode()
-      const speechProvider=media!=='disabled'&&localSpeech()?'local':voiceKey()?'groq':null
-      return {media,vision:visionEnabled(),groqCategories:groqCategories(),speech:!!speechProvider,speechProvider,spatial:!!process.env.DATABASE_URL,hosted}
+      const pcm=media!=='disabled'&&localSpeech()
+      return {media:media==='cloudmersive'?'external':media,vision:visionEnabled(),suggestions:groqCategories(),speech:pcm||!!voiceKey(),pcm,spatial:!!process.env.DATABASE_URL,hosted}
     }
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}
@@ -178,7 +178,10 @@ async function main(){
     }
     @Post('citizen/transcribe') @HttpCode(200)
     speech(@Body() body:unknown){
-      return validated(speechInput,body,data=>transcribe(store.db,data,data.provider==='local'?'':voiceKey()))
+      return validated(speechInput,body,data=>{
+        const provider=data.provider??(mediaMode()!=='disabled'&&localSpeech()?'local':'groq')
+        return transcribe(store.db,{...data,provider},provider==='local'?'':voiceKey())
+      })
     }
     @Post('wards') @HttpCode(200)
     async wards(){
@@ -290,7 +293,7 @@ async function main(){
     const key=hosted?req.headers['x-forwarded-for']?.toString().split(',').at(-1)?.trim():req.socket.remoteAddress
     try{
       if(req.body?.photo||req.body?.clip){
-        if(mediaMode()==='cloudmersive'&&req.headers['x-media-scan']!=='cloudmersive')return res.sendStatus(403)
+        if(mediaMode()==='cloudmersive'&&!['external','cloudmersive'].includes(String(req.headers['x-media-scan'])))return res.sendStatus(403)
         if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
       }
       const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')

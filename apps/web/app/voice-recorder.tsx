@@ -8,12 +8,12 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
  const en=useEnglish()
  const [seconds,setSeconds]=useState<number>()
  const [status,setStatus]=useState('')
- const [preview,setPreview]=useState('')
+ const t=(a:string,b:string)=>en?a:b
  const cleanup=useRef<()=>void>(()=>{})
  useEffect(()=>()=>cleanup.current(),[])
  async function start(){
    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
-     setStatus('Microphone recording requires a supported browser on HTTPS or localhost. Type the description instead.')
+     setStatus(t('Recording is unavailable here. Type the details instead.','यहाँ रिकॉर्डिंग उपलब्ध नहीं है। विवरण लिखें।'))
      return
    }
    let cancelled=false
@@ -24,26 +24,25 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
      stream?.getTracks().forEach(t=>t.stop())
    }
    cleanup.current=()=>{cancelled=true;release()}
-   onBusy(true);setStatus('Waiting for microphone permission…');setSeconds(-1)
+   onBusy(true);setStatus(t('Allow microphone access to start.','शुरू करने के लिए माइक्रोफ़ोन की अनुमति दें।'));setSeconds(-1)
    try{
      stream=await navigator.mediaDevices.getUserMedia({audio:true})
      if(cancelled){release();return}
      const recorder=new MediaRecorder(stream,{audioBitsPerSecond:64000})
      const parts:Blob[]=[]
      recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-     recorder.onerror=()=>{if(!cancelled){cancel();setStatus('Recording failed. Type the description instead.')}}
+     recorder.onerror=()=>{if(!cancelled){cancel();setStatus(t('Recording failed. Try again or type the details.','रिकॉर्डिंग नहीं हुई। फिर कोशिश करें या विवरण लिखें।'))}}
      recorder.onstop=async()=>{
        release()
        if(cancelled)return
-       setSeconds(undefined);setStatus('Preparing recording…')
+       setSeconds(undefined);setStatus(t('Preparing recording…','रिकॉर्डिंग तैयार हो रही है…'))
        try{
          const bytes=await decodeVoice(await new Blob(parts,{type:recorder.mimeType}).arrayBuffer())
          if(cancelled)return
          const encoded=encodeVoice(bytes)
-         setPreview('data:audio/wav;base64,'+encoded)
          onChange(encoded)
-         setStatus('Recording ready. Review before sending.')
-       }catch{if(!cancelled)setStatus('Could not read the recording. Try again or type a description.')}
+         setStatus('')
+       }catch{if(!cancelled)setStatus(t('Try recording again or type the details.','फिर रिकॉर्ड करें या विवरण लिखें।'))}
        finally{if(!cancelled)onBusy(false)}
      }
      recorder.start()
@@ -57,7 +56,7 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
      stop.current=()=>{if(recorder.state==='recording')recorder.stop()}
    }catch{
      release()
-     if(!cancelled){setSeconds(undefined);onBusy(false);setStatus('Microphone unavailable. Check permission or choose a file.')}
+     if(!cancelled){setSeconds(undefined);onBusy(false);setStatus(t('Allow microphone access in browser settings or type the details.','ब्राउज़र में माइक्रोफ़ोन की अनुमति दें या विवरण लिखें।'))}
    }
  }
  const stop=useRef(()=>{})
@@ -66,12 +65,11 @@ export function VoiceRecorder({disabled,onBusy,onChange}:Props){
    setSeconds(undefined);setStatus('');onBusy(false)
  }
  return <>
-   {seconds===undefined?<button type="button" className="sample" disabled={disabled} onClick={start}>{preview?(en?'Record again':'फिर से रिकॉर्ड करें'):(en?'Record voice complaint':'आवाज़ रिकॉर्ड करें')}</button>:<>
+   {seconds===undefined?<button type="button" className="sample" disabled={disabled} onClick={start}>{(en?'Record voice complaint':'आवाज़ रिकॉर्ड करें')}</button>:<>
      {seconds>=0&&<button type="button" onClick={()=>stop.current()}>{en?'Stop recording':'रिकॉर्डिंग रोकें'} · {seconds}s / 60s</button>}
      <button type="button" className="sample" onClick={cancel}>{en?'Cancel recording':'रिकॉर्डिंग रद्द करें'}</button>
    </>}
    <span role="status">{status}</span>
-   {preview&&<><audio controls aria-label="Voice complaint playback" style={{maxWidth:'100%'}} src={preview}/>
-     <button type="button" className="sample" disabled={disabled} onClick={()=>{setPreview('');setStatus('');onChange()}}>{en?'Remove recording':'रिकॉर्डिंग हटाएँ'}</button></>}
+
  </>
 }

@@ -23,6 +23,9 @@ async function post(path,body){
  if(path==='auth/login')cookie=res.headers.get('set-cookie').split(';')[0]
  return res.json()
 }
+const features=await post('capabilities',{})
+assert.equal(typeof features.speech,'boolean')
+assert.doesNotMatch(JSON.stringify(features),/provider|groq|cloudmersive|cloudflare|whisper/i)
 for(const page of ['/','/report','/desk','/track','/overview','/reports'])assert.equal((await fetch(url+page)).status,200)
 async function checkQueue(role,status){
  const res=await fetch(url+'/v1/demo/queue',{method:'POST',headers:{cookie,'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({role})})
