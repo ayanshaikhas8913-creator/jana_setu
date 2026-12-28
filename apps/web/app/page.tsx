@@ -29,7 +29,7 @@ export default function Home(){
  ] as const
  return <div className="landing">
    <section className="banner">
-     <img className="cityPhoto" width={1840} height={855} src="/rajwada.webp" fetchPriority="high" alt=""/>
+     <div className="cityPhoto" aria-hidden="true"/>
      <div className="wrap">
        <div className="place"><MapPin size={17}/>{t('Indore, Madhya Pradesh','इंदौर, मध्य प्रदेश')}<i/>{t('Pilot','पायलट')}</div>
        <h1>{t('See an issue?','समस्या दिखी?')}<br/><em>{t('Report it in Indore.','इंदौर में रिपोर्ट करें।')}</em></h1>

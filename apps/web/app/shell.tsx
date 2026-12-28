@@ -32,7 +32,12 @@ export function Shell({children}:{children:React.ReactNode}){
      <nav aria-label="Main">{links.map(([href,Icon,title,short,hi])=><a key={href} href={href} aria-current={(path===href||path==='/track'&&href==='/reports')?'page':undefined}><Icon size={18}/><span className="wide">{english?title:hi}</span><span className="compact">{english?short:hi}</span></a>)}</nav>
      <div className="tools">
        {path!=='/desk'&&<button className="lang" aria-label={english?'Switch to Hindi':'Switch to English'} onClick={()=>{save('lang',english?'hi':'en');language(!english)}}><Languages size={18}/>{english?'हिन्दी':'English'}</button>}
-       <button className="theme" aria-label={dark?'Switch to light mode':'Switch to dark mode'} onClick={()=>{save('theme',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
+       <button className="theme" aria-label={dark?'Switch to light mode':'Switch to dark mode'} onClick={()=>{
+         const next=dark?'light':'dark'
+         document.documentElement.dataset.theme=next
+         save('theme',next)
+         theme(!dark)
+       }}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
        <a className="staffAccess" href="/desk"><Landmark size={17}/>{english?'Staff login':'स्टाफ लॉगिन'}</a>
      </div>
    </div></header>

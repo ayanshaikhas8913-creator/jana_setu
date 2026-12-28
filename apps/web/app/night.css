@@ -1,0 +1,77 @@
+/* Generated using AppDeploy UI skill */
+html[data-theme=dark]{
+  color-scheme:dark;
+  background:#0b121c;
+}
+html[data-theme=dark] .shell{
+  --bg:#0b121c;
+  --card:#141e2b;
+  --ink:#f4f7fb;
+  --muted:#b5c1d0;
+  --line:#293748;
+  --field:#526379;
+  --green:#63dfa1;
+  --primary:#087b4a;
+  --wash:#15352f;
+  --warm:#3a2e20;
+  --sun:#ffc572;
+  --error:#ffaaa2;
+  --shadow:0 5px 18px #03091329;
+  --amber:#ffc572;
+  --blue:#93bdff;
+  --violet:#c8b5ff;
+  --raised:#1b2839;
+  --night:#0d1827;
+  & header,& footer,& nav{background:#101a27}
+  & .theme{color:var(--amber)}
+  & .banner{background:var(--night)}
+  & .banner .cityPhoto{background-image:url('/rajwada-night.webp')}
+  & .banner:before{
+    background:linear-gradient(90deg,var(--night) 28%,#0d1827ef 37%,#0d1827b8 46%,#0d182700 63%),
+               linear-gradient(0deg,var(--bg),transparent 19%);
+  }
+  & .banner p{color:#c6d0dc}
+  & .banner h1 em{color:#66df9e}
+  & .heroActions .button:first-child{background:#5bdfa0;color:#052819;border-color:transparent}
+  & .heroActions .button:first-child:hover{background:#84edb9}
+  & .heroActions .secondary{background:#142234;border-color:#4c5b70}
+  & .heroActions .secondary:hover{border-color:var(--green)}
+  & .numbers{background:#182435;box-shadow:0 8px 24px #04091332}
+  & .surface,& .officeCard,& .how{box-shadow:var(--shadow)}
+  & .workStats button:nth-child(3) svg,& .stats .tile:last-child svg,& .numbers>div:nth-child(2) svg{
+    background:var(--warm);color:var(--amber)
+  }
+  & .workStats button:nth-child(2) svg,& .numbers>div:nth-child(3) svg,& .ongoing{
+    background:#1c3352;color:var(--blue)
+  }
+  & .workStats button:last-child svg,& .numbers>div:nth-child(4) svg{background:#30294b;color:var(--violet)}
+  & .methods .photo{--tone:var(--blue)}
+  & .methods .video{--tone:var(--violet)}
+  & .methods .text{--tone:var(--amber)}
+  & .methods strong{color:var(--ink)}
+  & .methods>*:is(:hover,[aria-pressed=true]) strong{color:var(--tone)}
+  & .surface .wardMap{background:#101a26;border:1px solid var(--line)}
+  & .wardMap h3{color:var(--ink)}
+  & .wardMap button{background:var(--raised);color:var(--ink)}
+  & .wardMap button:is(:hover,[aria-pressed=true]){color:var(--green);background:var(--wash);border-color:var(--green)}
+  & .skyline{content:url('/rajwada-night.webp');mix-blend-mode:normal;mask-image:none;margin-left:0;width:100%;border-radius:16px;object-fit:cover}
+  & .googleLogin span{color:var(--blue)}
+  & .urgent{background:#462727;color:#ffb2a1}
+  & .metrics button:nth-child(3) strong{color:var(--amber)}
+  & :is(input:not([type=checkbox],[type=radio]),textarea,select){background-color:#101925}
+  & :is(input,textarea)::placeholder{color:#9baabd}
+  & .findReport input{background:transparent}
+  & .leaflet-tile-pane{filter:brightness(.76) saturate(.76)}
+  & .leaflet-control-zoom a{color:#132e27}
+  & progress::-webkit-progress-value{background:var(--green)}
+  & progress{accent-color:var(--green)}
+}
+@media (min-width:781px) and (max-width:1200px){
+  html[data-theme=dark] .banner:before{background:linear-gradient(90deg,var(--night) 28%,#0d1827ed 43%,#0d182780 56%,transparent 74%)}
+  html[data-theme=dark] .pilotNote{max-width:45%;align-items:flex-start}
+  html[data-theme=dark] .pilotNote svg{margin-top:3px}
+}
+@media (max-width:780px){
+  html[data-theme=dark] .banner .cityPhoto{mask-image:linear-gradient(transparent,#000 22%,#000 89%,transparent)}
+  html[data-theme=dark] .shell nav{box-shadow:0 -4px 20px #02060d42}
+}
