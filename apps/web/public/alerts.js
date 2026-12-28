@@ -1,6 +1,6 @@
 self.addEventListener('push',event=>{
  event.waitUntil(self.registration.showNotification('JanaSetu · Indore',{
-   body:'Open My reports to review a new update.',tag:'janasetu-reports',icon:'/icon.svg'
+   body:'Open My reports to review a new update.',tag:'janasetu-reports',icon:'/icon.svg?v=bridge'
  }))
 })
 self.addEventListener('notificationclick',event=>{

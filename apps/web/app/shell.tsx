@@ -28,7 +28,7 @@ export function Shell({children}:{children:React.ReactNode}){
  return <Language.Provider value={english}><div className="shell" data-path={path} data-theme={dark?'dark':'light'} lang={english||path==='/desk'?'en':'hi'}>
    <a href="#content" className="skip">Skip to content</a>
    <header><div className="wrap top">
-     <a className="brand" href="/"><img src="/icon.svg" width="42" height="42" alt=""/><span className="wordmark">Jana<span>Setu</span><small>{english?'Indore civic services':'इंदौर नागरिक सेवा'}</small></span></a>
+     <a className="brand" href="/"><img src="/icon.svg?v=bridge" width="42" height="42" alt=""/><span className="wordmark">Jana<span>Setu</span><small>{english?'Indore civic services':'इंदौर नागरिक सेवा'}</small></span></a>
      <nav aria-label="Main">{links.map(([href,Icon,title,short,hi])=><a key={href} href={href} aria-current={(path===href||path==='/track'&&href==='/reports')?'page':undefined}><Icon size={18}/><span className="wide">{english?title:hi}</span><span className="compact">{english?short:hi}</span></a>)}</nav>
      <div className="tools">
        {path!=='/desk'&&<button className="lang" aria-label={english?'Switch to Hindi':'Switch to English'} onClick={()=>{save('lang',english?'hi':'en');language(!english)}}><Languages size={18}/>{english?'हिन्दी':'English'}</button>}
