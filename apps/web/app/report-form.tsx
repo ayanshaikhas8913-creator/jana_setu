@@ -8,12 +8,12 @@ const StreetMap=dynamic(()=>import('./street-map'),{ssr:false})
 import {ClipInput,MediaNotice} from './clip'
 import {VoiceRecorder} from './voice-recorder'
 import {decodeVoice,encodeVoice} from './voice'
+import {videoSummary,hiCategories} from './video-summary'
 import {preview} from './photo'
 import {mediaHeaders,post,type MediaMode} from './client'
 import {useState,useRef,useEffect,useCallback} from 'react'
 import {categories,indoreWards,type Reply} from '../../../packages/contracts/intake'
 
-const hiCategories=['सड़क','जल आपूर्ति','सफ़ाई','स्ट्रीट लाइट','सीवर','पार्क','यातायात','बिजली','सार्वजनिक भवन','अन्य']
 const initial:Reply={step:'consent',version:0}
 export default function Home(){
   const [mode,setMode]=useState({spatial:false,vision:false,suggestions:false,hosted:false,speech:false,pcm:false,media:'disabled' as MediaMode})
@@ -61,7 +61,7 @@ export default function Home(){
   const [mediaOnly,setMediaOnly]=useState(false)
   const [clip,setClip]=useState<string>()
   const [photo,setPhoto]=useState<string>()
-  const [hint,setHint]=useState('')
+  const [photoHint,setHint]=useState('')
   async function analyze(){
     if(busy||!photo)return
     setBusy(true);setWarning('');setHint('')
@@ -98,18 +98,52 @@ export default function Home(){
   const [auto,setAuto]=useState(true)
   const lastText=useRef('')
   const locked=busy||transcribing
-  async function attach(value?:string,kind:'mic'|'voice'|'video'='mic'){
-    setClip(value);setClipKind(kind);setWarning('')
-    if(!value||kind==='video'||!mode.speech||!auto)return
+  const [videoHint,setVideoHint]=useState('')
+  const [videoMime,setVideoMime]=useState('')
+  const [videoAuto,setVideoAuto]=useState(true)
+  const [videoStatus,setVideoStatus]=useState('')
+  const hint=videoHint||photoHint
+  async function addVideo(file:File){
+    if(locked)return
+    setBusy(true);setWarning('');setVideoHint('')
+    setVideoStatus(t('Preparing video…','वीडियो तैयार हो रहा है…'))
+    try{
+      const {prepareVideo}=await import('./video')
+      const video=await prepareVideo(file,videoAuto&&mode.vision,videoAuto&&mode.speech,
+        percent=>setVideoStatus(t('Compressing video','वीडियो छोटा हो रहा है')+' · '+percent+'%'))
+      setClipKind('video');setClip(video.clip);setVideoMime(video.mime)
+      if(!videoAuto||!mode.speech&&!mode.vision)return
+      setVideoStatus(t('Checking the video and listening for speech…','वीडियो और आवाज़ की जाँच हो रही है…'))
+      const context={session:session.current,consent:true}
+      const [speech,...frames]=await Promise.all([
+        video.audio?post<{text:string}>('citizen/transcribe',{...context,clip:video.audio},mode.media).then(r=>r.text).catch(()=>''):'',
+        ...video.frames.map(photo=>post<{result:string}>('citizen/vision',{...context,photo},mode.media).then(r=>r.result).catch(()=>''))
+      ])
+      const summary=videoSummary(frames,speech,english)
+      if(summary.category)setVideoHint(summary.category)
+      if(summary.description)appendDescription(summary.description)
+      if(summary.conflict)setWarning(t('The audio and pictures suggest different issues. Check the description and choose the correct category.','आवाज़ और चित्र अलग समस्याएँ दिखाते हैं। विवरण जाँचें और सही श्रेणी चुनें।'))
+      else if(!summary.description)setWarning(t('Video attached. We couldn’t identify the issue. Please add a description.','वीडियो जुड़ गया। समस्या पहचान नहीं पाए। विवरण लिखें।'))
+      else if(mode.speech&&video.hasAudio&&!speech)setWarning(t('We couldn’t detect speech. Check the suggested text.','आवाज़ समझ नहीं आई। सुझाया गया विवरण जाँचें।'))
+    }catch(err){
+      const code=err instanceof Error?err.message:''
+      setWarning(code==='duration'?t('Choose a clip up to 60 seconds.','60 सेकंड तक का वीडियो चुनें।'):code==='size'?t('Choose a video up to 40 MB.','40 MB तक का वीडियो चुनें।'):t('This video couldn’t be prepared. Try a shorter MP4 or WebM, or add a photo.','वीडियो तैयार नहीं हो पाया। छोटा MP4 या WebM चुनें या फ़ोटो जोड़ें।'))
+    }finally{setVideoStatus('');setBusy(false)}
+  }
+  function appendDescription(words:string){
+    const prefix=lastText.current&&text.endsWith(lastText.current)?text.slice(0,-lastText.current.length):text
+    lastText.current=words.trim()
+    setText([prefix.trim(),words.trim()].filter(Boolean).join(' '))
+  }
+  async function attach(value?:string,kind:'mic'|'voice'='mic'){
+    setVideoHint('');setClip(value);setClipKind(kind);setWarning('')
+    if(!value||!mode.speech||!auto)return
     setTranscribing(true)
     try{
       const audio=mode.pcm&&kind!=='mic'?
         encodeVoice(await decodeVoice(Uint8Array.from(atob(value),c=>c.charCodeAt(0)).buffer)):value
       const {text:words}=await post<{text:string}>('citizen/transcribe',{session:session.current,clip:audio,microphone:dictation||undefined,consent:true},mode.media)
-      const prefix=lastText.current&&text.endsWith(lastText.current)?text.slice(0,-lastText.current.length):text
-      const next=[prefix.trim(),words.trim()].filter(Boolean).join(' ')
-      lastText.current=words.trim()
-      setText(next)
+      appendDescription(words)
     }catch{
       setWarning(t('We couldn’t turn the recording into text. Please type the details or record again.','आवाज़ से विवरण नहीं बन पाया। विवरण लिखें या फिर रिकॉर्ड करें।'))
     }finally{setTranscribing(false)}
@@ -184,7 +218,7 @@ export default function Home(){
       </div>}
       {step==='location'&&!mode.hosted&&!coords&&<><p>Optional · Mark the issue on the fictional map before confirming.</p><MapPin pin={pin} onChange={setPin}/></>}
       {step==='location'&&(photo||clip)&&<><MediaNotice mode={mode.media}/><p>{[photo&&t('Photo','फ़ोटो'),clip&&(clipKind==='video'?t('Video','वीडियो'):t('Recording','रिकॉर्डिंग'))].filter(Boolean).join(' + ')} · {t('Ready for staff review','समीक्षा के लिए तैयार')}</p>
-        {mediaOnly?<p>{t('This report has no written description. Start over to replace the files.','इस रिपोर्ट में लिखित विवरण नहीं है। फ़ाइलें बदलने के लिए फिर से शुरू करें।')}</p>:<button className="sample" disabled={locked} onClick={()=>{setPhoto(undefined);setClip(undefined);setWarning('')}}>{t('Remove attachments','फ़ाइलें हटाएँ')}</button>}</>}
+        {mediaOnly?<p>{t('This report has no written description. Start over to replace the files.','इस रिपोर्ट में लिखित विवरण नहीं है। फ़ाइलें बदलने के लिए फिर से शुरू करें।')}</p>:<button className="sample" disabled={locked} onClick={()=>{setPhoto(undefined);setClip(undefined);setHint('');setVideoHint('');setWarning('')}}>{t('Remove attachments','फ़ाइलें हटाएँ')}</button>}</>}
       {step==='consent'&&<>
         <p>{t('This Indore pilot is for fictional reports only.','यह इंदौर के लिए एक पायलट है। केवल काल्पनिक जानकारी और नमूना फ़ोटो का उपयोग करें।')}</p>
         <div className="notes">
@@ -193,7 +227,7 @@ export default function Home(){
         </div>
       </>}
       {step==='describe'&&mode.suggestions&&<p>{t('A service may use issue keywords to suggest a category. You can change it.','समस्या से जुड़े शब्दों से श्रेणी सुझाई जा सकती है। आप इसे बदल सकते हैं।')}</p>}
-      {hint&&photo&&['describe','select','category'].includes(step)&&<p role="status">{t('Suggested category','सुझाई गई श्रेणी')} · <strong>{optionName(hint)}</strong></p>}
+      {hint&&(photo||clip)&&['describe','select','category'].includes(step)&&<p role="status">{t('Suggested category','सुझाई गई श्रेणी')} · <strong>{optionName(hint)}</strong></p>}
       {warning&&<p role="alert" className="formWarning">{warning}</p>}
       {service==='loading'?<p role="status" className="skeleton">{t('Connecting to JanaSetu…','जनसेतु से जुड़ रहे हैं…')}</p>:service==='offline'?<><p role="alert">{t('The reporting service is unavailable.','सेवा उपलब्ध नहीं है।')}</p><button onClick={connect}>{t('Reconnect','फिर से जुड़ें')}</button></>:error?<><p role="alert">{error}</p><button disabled={locked} onClick={()=>send(pending.current!.input)}>{t('Retry','फिर कोशिश करें')}</button></>:step==='consent'?<><button className="start" onClick={()=>send('Yes')} disabled={locked}>{busy?t('Starting…','शुरू हो रहा है…'):t('Agree and start','सहमत हूँ, शुरू करें')} <ArrowRight size={20}/></button>
         <a className="past" href="/reports">{t('Already reported an issue?','पहले से शिकायत दर्ज है?')} <strong>{t('My reports','मेरी रिपोर्ट')}</strong></a></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>{t('Track complaint','स्थिति देखें')} <ArrowRight size={18}/></a></>:step==='describe'?
@@ -217,9 +251,25 @@ export default function Home(){
           </div>}
           <VoiceRecorder disabled={locked} onBusy={setBusy} onChange={value=>attach(value,'mic')}/>
         </>}
-        {mode.media!=='disabled'&&!clip&&(method==='video'||method==='voice')&&<ClipInput key={method} kind={method} onBusy={setBusy} onChange={value=>attach(value,method)} disabled={locked}/>}
+        {mode.media!=='disabled'&&!clip&&method==='video'&&<>
+          {(mode.vision||mode.speech)&&<div className="voiceHelp">
+            <p>{t('Up to three stills and any speech may be sent to external services to draft your report. Review the text before continuing.','विवरण बनाने के लिए तीन तक चित्र और आवाज़ बाहरी सेवाओं को भेजे जा सकते हैं। आगे बढ़ने से पहले विवरण जाँचें।')}</p>
+            <label><input type="checkbox" checked={videoAuto} disabled={locked} onChange={e=>setVideoAuto(e.target.checked)}/>{t('Suggest details from video','वीडियो से विवरण सुझाएँ')}</label>
+          </div>}
+          <label>{t('Upload video · MP4 or WebM · up to 40 MB and 60 seconds','वीडियो जोड़ें · MP4 या WebM · 40 MB और 60 सेकंड तक')}
+            <input type="file" accept="video/mp4,video/webm" disabled={locked} onChange={e=>{
+              const file=e.target.files?.[0]
+              e.target.value=''
+              if(file)void addVideo(file)
+            }}/>
+          </label>
+          <small>{t('Larger clips are compressed on this device.','बड़े वीडियो इसी डिवाइस पर छोटे किए जाएँगे।')}</small>
+        </>}
+        {videoStatus&&<p role="status">{videoStatus}</p>}
+        {mode.media!=='disabled'&&!clip&&method==='voice'&&<ClipInput kind="voice" onBusy={setBusy} onChange={value=>attach(value,'voice')} disabled={locked}/>}
         {clip&&<div className="recorded">
           <strong>{clipKind==='video'?t('Video attached','वीडियो जुड़ा है'):dictation?t('Voice note','आवाज़'):t('Voice note attached','आवाज़ जुड़ी है')}</strong>
+          {clipKind==='video'&&<video aria-label={t('Review video','वीडियो देखें')} controls playsInline preload="metadata" style={{width:'100%',maxHeight:300}} src={'data:'+videoMime+';base64,'+clip}/>}
           {clipKind==='mic'&&<audio controls aria-label={t('Play recording','रिकॉर्डिंग सुनें')} src={'data:audio/wav;base64,'+clip}/>}
           <button type="button" className="sample" disabled={locked} onClick={()=>attach()}>{clipKind==='video'?t('Remove video','वीडियो हटाएँ'):t('Remove recording','रिकॉर्डिंग हटाएँ')}</button>
         </div>}
