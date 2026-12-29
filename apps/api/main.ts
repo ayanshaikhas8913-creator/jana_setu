@@ -35,7 +35,10 @@ async function main(){
   mkdirSync('.local',{recursive:true})
   const hosted=process.env.JANASETU_MODE==='hosted'
   if(hosted&&(!process.env.DATABASE_URL||!process.env.REDIS_URL||!process.env.CITY_ID))throw Error('Hosted mode requires PostgreSQL, a city and Redis')
-  const store=await openStore('.local/indore-postgres',process.env.DATABASE_URL)
+  const [store,rate]=await Promise.all([
+    openStore('.local/indore-postgres',process.env.DATABASE_URL),
+    limits(process.env.REDIS_URL)
+  ])
   const readOverview=cityOverview(store.db)
   const provider=z.enum(['supabase','oidc','local']).default(hosted?'oidc':'local').parse(process.env.STAFF_AUTH)
   if(hosted&&provider==='local')throw Error('Hosted access requires an identity provider')
@@ -45,7 +48,6 @@ async function main(){
       z.string().min(2).parse(process.env.CITY_ID)):null
   const sso=provider==='oidc'?await identity(store.db,identityConfig.parse(process.env)):null
   const auth=sso||cloud?null:sessions(localAccounts('.local/staff.json'))
-  const rate=await limits(process.env.REDIS_URL)
   const config=process.env.WA_SECRET?waConfig.parse(process.env):null
   const channel=config?whatsapp(store,config):null
   const push=pushConfig()
@@ -94,8 +96,13 @@ async function main(){
     return {role:actor==='Viewer'?'Head' as const:actor,department:head?.department,scope:digest(account.subject),enabled}
   }
   const work=store.work
-  await work.sweep()
-  setInterval(()=>work.sweep().catch(()=>console.error('SLA sweep failed')),60000).unref()
+  // Deadline checks can involve many database round trips. Don't hold the
+  // public listener closed while refreshing every existing case after sleep.
+  async function sweep(){
+    try{await work.sweep()}
+    catch{console.error('SLA sweep failed')}
+    finally{setTimeout(sweep,60000).unref()}
+  }
   async function validated<T,R>(schema:z.ZodType<T>,body:unknown,run:(value:T)=>Promise<R>){
     const parsed=schema.safeParse(body)
     if(!parsed.success)throw new BadRequestException()
@@ -408,5 +415,6 @@ async function main(){
     next()
   })
   await app.listen(4310,process.env.CONTAINER==='1'?'0.0.0.0':'127.0.0.1')
+  void sweep()
 }
 main().catch(e=>{console.error(e);process.exit(1)})
