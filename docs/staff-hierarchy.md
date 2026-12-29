@@ -4,6 +4,8 @@
 
 [IMC's overview](https://imcindore.mp.gov.in/about) describes an elected mayor and councillors across 85 wards and 22 zones. Its [Mayor-in-Council list](https://www.imcindore.mp.gov.in/mic-members) identifies political portfolios. Its [officer directory](https://www.imcindore.mp.gov.in/contact) lists the Commissioner's office, allocated departments, department heads and field offices. Several functions can share a portfolio or officer. These pages do not establish who dispatches each individual complaint. Confirm the current zone, asset owner, duty roster and delegation orders with IMC before any official use.
 
+The [Government of India e-governance case study, page 86](https://nceg.gov.in/assets/pdf/Excellence-Booklet-25th-NCeG.pdf#page=86) describes Indore 311 routing by location and complaint type, ward and zone assignment, and senior monitoring. A [waste-management case study, page 3](https://gmidev.org/web/sites/default/files/2025-06/Indore_Case_Study_1.pdf#page=3) describes escalation of unresolved sanitation complaints to senior officers and potentially the Commissioner. Confirm service-specific deadlines and the current escalation order before adopting them. JanaSetu currently requires a head to assign the field officer and flags overdue cases for supervisor review. It has no municipal escalation connection.
+
 JanaSetu is a demonstration in Sirpur, Chandan Nagar and Kalani Nagar. The same ten category mappings are configured in each pilot ward. These are service queues. Head appointments are local to the pilot and convey no government authority.
 
 | Report category | App queue | Suggested scope and ownership check |

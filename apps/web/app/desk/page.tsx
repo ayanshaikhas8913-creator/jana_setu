@@ -135,7 +135,7 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    <div className="heading"><div><small>INDORE · STAFF DESK</small><h1>{view}</h1></div>
    {view!=='Staff access'&&view!=='Insights & policies'&&<select value={ward} onChange={e=>choose(e.target.value)} aria-label="Ward"><option value="">All wards</option>{indoreWards.map(w=><option key={w}>{w}</option>)}</select>}
    <button onClick={()=>reload(refresh+1)}><RefreshCw size={16}/>Refresh</button></div>
-   <StaffAlerts role={role} open={code=>{choose('');showQueue('All',code);reload(n=>n+1)}}/>
+   <StaffAlerts role={role} review={()=>{setView('Staff access');reload(n=>n+1)}} open={code=>{choose('');showQueue('All',code);reload(n=>n+1)}}/>
    {error&&<p role="alert">{error}</p>}
    {view==='Staff access'&&role==='Supervisor'?<Directory refresh={refresh}/>:!loaded?!error&&<p className="skeleton">Loading cases…</p>:view==='Dashboard'?<Dashboard rows={scoped} all={rows} ward={ward} choose={choose} filter={showQueue} open={code=>showQueue('All',code)}/>:view==='Reports'?<>
    <div className="reportControls">{departmentPicker}<select aria-label="Period" value={period} onChange={e=>periodChange(e.target.value)}><option value="">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><Export rows={reportRows}/></div>

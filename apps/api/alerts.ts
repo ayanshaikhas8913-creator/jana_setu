@@ -48,6 +48,18 @@ export async function preference(db:Database,input:z.infer<typeof pushRequest>,p
 }
 
 export async function deliver(db:Database,job:Job,config:ReturnType<typeof pushConfig>,send=webpush.sendNotification){
+ if(job.payload.staff){
+   const device=(await db.query<{subscription:webpush.PushSubscription}>(`SELECT subscription FROM access_sessions s
+     WHERE push_id=$1 AND staff_recipient(s,$2) AND $3::timestamptz>now()-interval '4 hours'`,
+     [job.payload.staff,job.payload.code,job.payload.at])).rows[0]
+   if(!device||!config)return
+   try{await send(subscription.parse(device.subscription),'staff',{vapidDetails:config,TTL:900,timeout:10000})}
+   catch(error){
+     if(![404,410].includes((error as {statusCode:number}).statusCode))throw error
+     await db.query('UPDATE access_sessions SET subscription=null,push_id=null WHERE push_id=$1',[job.payload.staff])
+   }
+   return
+ }
  const {id,revision,seq}=job.payload
  const row=(await db.query<{subscription:webpush.PushSubscription,kind:string}>(`SELECT d.subscription,e.kind
    FROM push_devices d JOIN memberships m ON m.report_id=d.report_id
@@ -70,13 +82,36 @@ export async function deliver(db:Database,job:Job,config:ReturnType<typeof pushC
  }
 }
 
-export async function staffAlerts(db:Database,role:Role){
+export const staffPush=z.object({subscription:subscription.nullable()}).strict()
+export async function staffPreference(db:Database,digest:string,input:z.infer<typeof staffPush>,publicKey?:string){
+ const sub=input.subscription
+ if(sub&&!publicKey)throw new ServiceUnavailableException()
+ return db.transaction(async tx=>{
+   if(sub)await tx.query("UPDATE access_sessions SET subscription=null,push_id=null WHERE subscription->>'endpoint'=$1",[sub.endpoint])
+   const row=await tx.query(`UPDATE access_sessions SET subscription=$2,push_id=CASE WHEN $2::jsonb IS NULL THEN null ELSE gen_random_uuid() END
+     WHERE digest=$1 AND staff_active(access_sessions) RETURNING actor`,[digest,sub?JSON.stringify(sub):null])
+   if(!row.rows.length)throw new ForbiddenException()
+   return {enabled:!!sub}
+ })
+}
+
+export async function pendingWork(db:Database,role:Role|'Head',department?:string){
+ return (await db.query(`SELECT code,category,state,due_at,ward,extension_reason IS NOT NULL AS extension,
+   due_at<now() AS overdue FROM cases WHERE CASE
+   WHEN $1='Head' THEN department=$2 AND state IN ('Registered','Reopened') AND extension_reason IS NULL
+   WHEN $1='Supervisor' THEN state<>'Resolved' AND (escalated OR state='Evidence review' OR extension_reason IS NOT NULL)
+   WHEN $1='Dispatcher' THEN state IN ('Registered','Reopened')
+   ELSE owner_name=$1 AND state IN ('Assigned','In progress','Reopened') AND extension_reason IS NULL END
+   ORDER BY due_at,code`,[role,department??null])).rows
+}
+
+export async function staffAlerts(db:Database,role:Role|'Head',department?:string){
  return (await db.query(`SELECT e.code,e.kind,e.seq,e.at FROM problem_status_events e JOIN problems p ON p.code=e.code
-   WHERE ($1 IN ('Dispatcher','Supervisor') OR p.owner_name=$1)
-   AND e.kind IN ('Registered','Assigned','Reassigned','Reopened','Repair disputed after confirmation','Supervisor requested reinspection',
+   WHERE ($1 IN ('Dispatcher','Supervisor') OR p.owner_name=$1 OR ($1='Head' AND p.department=$2))
+   AND (e.kind LIKE 'Routed to %' OR e.kind IN ('Registered','Assigned','Reassigned','Reopened','Repair disputed after confirmation','Supervisor requested reinspection',
      'Evidence review','Further work required','Extension requested','Extension approved','Extension declined','Deadline approaching',
-     'Deadline exceeded','Escalated','Supervisor review required','Resolved','Awaiting citizen')
-   ORDER BY e.at DESC,e.code,e.seq DESC LIMIT 40`,[role])).rows
+     'Deadline exceeded','Escalated','Supervisor review required','Resolved','Awaiting citizen'))
+   ORDER BY e.at DESC,e.code,e.seq DESC LIMIT 40`,[role,department??null])).rows
 }
 
 export async function citizenAlerts(db:Database,sessions:string[]){

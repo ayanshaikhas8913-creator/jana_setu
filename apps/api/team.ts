@@ -33,7 +33,7 @@ export async function decide(db:Database,admin:string,input:z.infer<typeof decis
    if(state==='Approved'&&row.position==='Officer'){
      await tx.query('INSERT INTO roster(name,specialty) VALUES($1,$2)',[officer,row.department])
    }
-   await tx.query("UPDATE access_sessions SET revoked=true WHERE subject=$1 AND (actor='Viewer' OR actor=$2)",[row.subject,officer])
+   await tx.query("UPDATE access_sessions SET revoked=true,subscription=null,push_id=null WHERE subject=$1 AND (actor='Viewer' OR actor=$2)",[row.subject,officer])
    return {ok:true}
  }).catch(e=>{if(e.code==='23505')throw new ConflictException();throw e})
 }

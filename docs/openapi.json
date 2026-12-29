@@ -482,6 +482,9 @@
                     "type": "string",
                     "minLength": 32,
                     "maxLength": 8192
+                  },
+                  "remember": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2245,9 +2248,110 @@
         }
       }
     },
+    "/v1/staff/push": {
+      "post": {
+        "summary": "Manage work notifications for this staff session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "subscription": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "endpoint": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "keys": {
+                            "type": "object",
+                            "properties": {
+                              "auth": {
+                                "type": "string",
+                                "pattern": "^[\\w-]{22}$"
+                              },
+                              "p256dh": {
+                                "type": "string",
+                                "pattern": "^[\\w-]{87}$"
+                              }
+                            },
+                            "required": [
+                              "auth",
+                              "p256dh"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "endpoint",
+                          "keys"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "subscription"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
     "/v1/staff/alerts": {
       "post": {
-        "summary": "Recent staff events without renewing idle time",
+        "summary": "Recent updates and pending work scoped to the staff account",
         "security": [
           {
             "session": []

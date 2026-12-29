@@ -3,12 +3,12 @@ import {application,apply,decision,decide,member,departmentQueue} from './team'
 import {question,help} from './desk-help'
 import {citizenVision,staffVision,classify,inspectPhotos,visionEnabled} from './vision'
 import {linkReport,linkRequest} from './report-links'
-import {alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
+import {staffPreference,staffPush,pendingWork,alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
 import {mediaMode} from './scan'
 import {syncAsset} from './assets'
 import {Get,Req,ServiceUnavailableException,type RawBodyRequest} from '@nestjs/common'
 import type {Request,Response as HttpResponse,NextFunction} from 'express'
-import {identity,identityConfig,staffSessions} from './identity'
+import {digest,identity,identityConfig,staffSessions} from './identity'
 import {supabaseStaff,staffToken} from './supabase-auth'
 import {limits} from './limits'
 import {cityOverview} from './overview'
@@ -79,6 +79,19 @@ async function main(){
     const row=await member(store.db,account.subject)
     if(row?.state!=='Approved'||row.position!==position)throw new ForbiddenException()
     return row
+  }
+  async function inboxActor(raw:string){
+    const token=cookie(raw)
+    if(auth){
+      const role=auth.resolve(token,false)
+      if(!role)throw new UnauthorizedException()
+      return {role,scope:role,department:undefined,enabled:false}
+    }
+    const account=await accounts.account(token)
+    const {actor,enabled}=account
+    const head=actor==='Viewer'?await member(store.db,account.subject):null
+    if(actor==='Viewer'&&(head?.position!=='Head'||head.state!=='Approved'))throw new ForbiddenException()
+    return {role:actor==='Viewer'?'Head' as const:actor,department:head?.department,scope:digest(account.subject),enabled}
   }
   const work=store.work
   await work.sweep()
@@ -168,13 +181,14 @@ async function main(){
       const {subject}=login
       const employee=login.actor==='Viewer'?await member(store.db,subject):null
       const actor=employee?.state==='Approved'&&employee.position==='Officer'?`Officer #${employee.id}` as const:login.actor
-      const token=await accounts.issue(actor,subject,'email' in login?login.email:undefined)
+      const remember=parsed.data.remember===true
+      const token=await accounts.issue(actor,subject,'email' in login?login.email:undefined,remember)
       if(employee?.state==='Approved'&&employee.position==='Officer'&&
         !(await store.db.query("SELECT 1 FROM staff_requests WHERE id=$1 AND state='Approved'",[employee.id])).rows.length){
         await accounts.logout(token)
         throw new ForbiddenException()
       }
-      res.cookie('js_staff',token,{path:'/v1',secure:hosted,httpOnly:true,sameSite:'strict',maxAge:28800000})
+      res.cookie('js_staff',token,{path:'/v1',secure:hosted,httpOnly:true,sameSite:'strict',maxAge:remember?(actor==='Supervisor'?1:7)*86400000:28800000})
       return {role:actor}
     }
     @Post('auth/me') @HttpCode(200) @Header('Cache-Control','no-store')
@@ -298,10 +312,16 @@ async function main(){
     }
     @Post('staff/alerts') @HttpCode(200)
     async alerts(@Headers('cookie') raw:string){
-      const actor=await session.resolve(cookie(raw),false)
-      if(!actor)throw new UnauthorizedException()
-      if(actor==='Viewer')throw new ForbiddenException()
-      return {actor,events:await staffAlerts(store.db,actor)}
+      const {role:actor,department,scope,enabled}=await inboxActor(raw)
+      const [events,pending]=await Promise.all([staffAlerts(store.db,actor,department),pendingWork(store.db,actor,department)])
+      const applications=actor==='Supervisor'?(await store.db.query<{id:number}>("SELECT id FROM staff_requests WHERE state='Pending' ORDER BY id DESC")).rows.map(r=>r.id):[]
+      return {actor,events,pending,applications,scope,enabled,publicKey:auth?undefined:push?.publicKey}
+    }
+    @Post('staff/push') @HttpCode(200)
+    async staffDevice(@Headers('cookie') raw:string,@Body() body:unknown){
+      if(auth)throw new ForbiddenException()
+      await inboxActor(raw)
+      return validated(staffPush,body,input=>staffPreference(store.db,digest(cookie(raw)),input,push?.publicKey))
     }
     @Post('citizen/alerts') @HttpCode(200)
     updates(@Body() body:unknown){

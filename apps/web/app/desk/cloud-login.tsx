@@ -113,7 +113,7 @@ export function CloudLogin({config,onLogin}:{config:CloudConfig,onLogin:(actor:D
       })
       if(error)throw error
       if(reset){setChallenge(undefined);setMode('reset');return}
-      const result=await post<{role:DeskRole}>('auth/supabase',{accessToken:data.access_token})
+      const result=await post<{role:DeskRole}>('auth/supabase',{accessToken:data.access_token,remember:form.has('remember')})
       onLogin(result.role)
     }catch{
       setError(mode==='forgot'?'Could not request a link. Wait a minute and retry.':mode==='reset'?'Try a stronger password or request a fresh link.':challenge?'Check your code and staff access, or sign in again.':'Check your email and password.')
@@ -127,6 +127,8 @@ export function CloudLogin({config,onLogin}:{config:CloudConfig,onLogin:(actor:D
      {challenge.qr&&<><p>Scan this QR code with your authenticator app.</p><img src={challenge.qr} width="200" height="200" alt="Authenticator setup QR code"/></>}
      <label>Authenticator code<input autoComplete="one-time-code" name="code" inputMode="numeric" pattern="[0-9]{6}" required/></label>
 
+     {!reset&&<label className="rememberStaff"><input name="remember" type="checkbox"/> Keep me signed in on this private device
+       <small>Up to 7 days, or 24 hours for supervisors. Inactive sessions expire sooner.</small></label>}
    </section>:<>
      <button type="button" className="googleLogin" disabled={busy||!google} onClick={googleLogin}>
        <span aria-hidden="true">G</span> Continue with Google

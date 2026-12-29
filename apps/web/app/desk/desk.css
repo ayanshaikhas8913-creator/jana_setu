@@ -99,3 +99,11 @@ th{background:var(--bg);font-size:12px;color:var(--muted)}
 .desk:has(.deskHelp){padding-bottom:80px}
 @media print{.deskHelp{display:none}}
 @media(max-width:780px){.deskHelp{bottom:calc(82px + env(safe-area-inset-bottom))}.deskHelp .officeCard{max-height:calc(100dvh - 160px - env(safe-area-inset-bottom))}}
+.desk .rememberStaff{font-weight:600;line-height:1.5}
+.desk .rememberStaff input{display:inline;width:18px;height:18px;vertical-align:middle;accent-color:var(--green)}
+.rememberStaff small{display:block;margin:4px 0 0 24px;color:var(--muted)}
+.office details.workInbox{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);max-height:55dvh;overflow:auto}
+.workInbox summary{cursor:pointer;font-size:14px;font-weight:650}
+.workInbox strong{color:var(--green)}
+.workTabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.workInbox .sample{display:block;white-space:normal;width:100%;text-align:left;line-height:1.6}

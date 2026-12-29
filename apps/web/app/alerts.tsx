@@ -44,47 +44,85 @@ export function PushSettings({session}:{session:string}){
 }
 
 type Alert={code:string,kind:string,seq:number,at:string}
-export function StaffAlerts({role,open}:{role:string,open:(code:string)=>void}){
- const [items,setItems]=useState<Alert[]>([])
- const [error,setError]=useState('')
- const [enabled,setEnabled]=useState(false)
- const [unread,setUnread]=useState(0)
+type Pending={code:string,state:string,category:string,ward:string,due_at:string,overdue:boolean,extension:boolean}
+type Inbox=Settings&{actor:string,scope:string,events:Alert[],pending:Pending[],applications:number[]}
+export function StaffAlerts({role,open,review}:{role:string,open:(code:string)=>void,review?:()=>void}){
+ const [data,set]=useState<Inbox>()
+ const [error,notify]=useState('')
+ const [deviceError,warn]=useState('')
+ const [busy,wait]=useState(false)
+ const [seen,mark]=useState(0)
+ const [local,toggle]=useState(false)
+ const [panel,show]=useState<'pending'|'recent'>('pending')
  useEffect(()=>{
-   let active=true,timer:number
-   let previous=new Set<string>()
-   let first=true
+   let active=true,timer:number,last=0
    async function load(){
      try{
-       const result=await post<{actor:string,events:Alert[]}>('staff/alerts',{})
+       const result=await post<Inbox>('staff/alerts',{})
        if(!active)return
        if(result.actor!==role){window.dispatchEvent(new Event('staff-expired'));return}
-       const events=result.events
-       const key=(e:Alert)=>e.code+'-'+e.seq
-       const count=events.filter(e=>!previous.has(key(e))).length
-       setItems(events);setError('')
-       if(!first&&count>0){
-         setUnread(n=>n+count)
-         if(enabled&&Notification.permission==='granted'){
-           navigator.serviceWorker.ready.then(r=>{if(active)return r.showNotification('JanaSetu staff desk',{body:'New work updates are available.',tag:'janasetu-staff'})}).catch(()=>{})
-         }
+       set(result);notify('')
+       const latest=Date.parse(result.events[0]?.at||'')||0
+       if(local&&last&&latest>last&&Notification.permission==='granted'){
+         navigator.serviceWorker.ready.then(r=>{if(active)return r.showNotification('JanaSetu staff desk',{body:'New work updates are available.',tag:'janasetu-staff'})}).catch(()=>{})
        }
-       previous=new Set(events.map(key))
-       first=false
-     }catch{if(active)setError('Alerts unavailable. Retrying automatically.')}
+       last=latest
+       try{mark(Number(localStorage.getItem('staff-read-'+result.scope))||0)}catch{}
+     }catch{if(active)notify('Alerts unavailable. Retrying automatically.')}
      finally{if(active)timer=window.setTimeout(load,15000)}
    }
    void load()
    return ()=>{active=false;clearTimeout(timer)}
- },[role,enabled])
- return <details className="alerts" onToggle={e=>{if(e.currentTarget.open)setUnread(0)}}>
-   <summary>Staff alerts · {unread?unread+' new':'Recent activity'}</summary>
-   <p>Latest 40 updates · checks every 15 seconds while signed in.</p>
-   <button className="sample" onClick={async()=>{
-     if(enabled){setEnabled(false);return}
-     try{await notifications();setEnabled(true)}catch{setError('Check browser notification permissions.')}
-   }}>{enabled?'Mute desktop alerts':'Enable desktop alerts for this session'}</button>
+ },[role,local])
+ async function update(){
+   if(!data)return
+   wait(true);warn('')
+   try{
+     if(!data.publicKey){
+       if(!local)await notifications()
+       toggle(!local);return
+     }
+     let subscription=null
+     if(!data.enabled){
+       const registration=await notifications()
+       const sub=await registration.pushManager.getSubscription()??await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:data.publicKey})
+       subscription={endpoint:sub.endpoint,keys:sub.toJSON().keys}
+     }
+     const {enabled}=await post<Settings>('staff/push',{subscription})
+     set({...data,enabled})
+   }catch{warn('Allow notifications in your browser. On iPhone, open JanaSetu from your Home Screen.')}
+   finally{wait(false)}
+ }
+ const pending=data?.pending??[],events=data?.events??[],requests=data?.applications.length??0
+ const unread=events.filter(e=>Date.parse(e.at)>seen).length
+ const late=pending.filter(p=>p.overdue).length
+ return <details className="alerts workInbox">
+   <summary>Staff alerts <span aria-live="polite">{data&&<> · {unread} new · {pending.length} pending{late>0&&<strong> · {late} overdue</strong>}{requests>0&&' · '+requests+' access requests'}</>}</span></summary>
    {error&&<p role="alert">{error}</p>}
-   {items.map(e=><button className="sample" key={e.code+e.seq} onClick={()=>{setUnread(0);open(e.code)}}>{e.kind} · {e.code} · {date(e.at)}</button>)}
-   {!items.length&&!error&&<p>No recent activity.</p>}
+   {data&&<>
+    <div className="workTabs">
+      <button aria-pressed={panel==='pending'} onClick={()=>show('pending')}>Pending work</button>
+      <button aria-pressed={panel==='recent'} onClick={()=>show('recent')}>Recent updates</button>
+    </div>
+    {requests>0&&review&&<button className="sample" onClick={review}>Review staff access ({requests})</button>}
+    {panel==='pending'?<>
+      {!pending.length&&<p>No pending cases for your role.</p>}
+      {pending.map(p=><button className="sample" key={p.code} onClick={()=>open(p.code)}>
+       {p.category} · {p.ward} · {p.code}<br/>{p.extension?'Extension requested':p.state} · {p.overdue?'Overdue since':'Due'} {date(p.due_at)}
+      </button>)}
+    </>:<>
+      <p>Latest 40 updates · refreshes every 15 seconds</p>
+      {unread>0&&<button onClick={()=>{
+        const value=Date.parse(events[0].at)
+        mark(value)
+        try{localStorage.setItem('staff-read-'+data.scope,String(value))}catch{}
+      }}>Mark updates as read</button>}
+      {!events.length&&<p>No recent activity.</p>}
+      {events.map(e=><button className="sample" key={e.code+e.seq} onClick={()=>open(e.code)}>{Date.parse(e.at)>seen&&<strong>New · </strong>}{e.kind} · {e.code} · {date(e.at)}</button>)}
+    </>}
+    <p>{data.publicKey?'Receive private alerts on this device until sign-out or session expiry.':'Desktop alerts work while this page is open.'}</p>
+    <button disabled={busy} onClick={update}>{data.enabled||local?'Turn off notifications':'Enable notifications'}</button>
+    {deviceError&&<p role="alert">{deviceError}</p>}
+   </>}
  </details>
 }

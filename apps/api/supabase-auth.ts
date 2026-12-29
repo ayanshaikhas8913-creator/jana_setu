@@ -3,7 +3,7 @@ import {UnauthorizedException} from '@nestjs/common'
 import {z} from 'zod'
 import {staffClaims} from './identity'
 
-export const staffToken=z.object({accessToken:z.string().min(32).max(8192)}).strict()
+export const staffToken=z.object({accessToken:z.string().min(32).max(8192),remember:z.boolean().optional()}).strict()
 
 export function instituteAccount(user:Pick<User,'email'|'email_confirmed_at'|'identities'>){
   const email=user.email?.toLowerCase()

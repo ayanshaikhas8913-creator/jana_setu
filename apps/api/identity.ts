@@ -4,7 +4,7 @@ import {z} from 'zod'
 import type {Database} from './database'
 import {roles,type DeskRole} from '../../packages/contracts/work'
 
-const digest=(s:string)=>createHash('sha256').update(s).digest('hex')
+export const digest=(s:string)=>createHash('sha256').update(s).digest('hex')
 export const identityConfig=z.object({
  PUBLIC_ORIGIN:z.url().startsWith('https://'),OIDC_ISSUER:z.url().startsWith('https://'),
  OIDC_CLIENT_ID:z.string().min(1),OIDC_CLIENT_SECRET:z.string().min(12),CITY_ID:z.string().min(2),
@@ -42,23 +42,23 @@ export async function identity(db:Database,config:z.infer<typeof identityConfig>
 
 export function staffSessions(db:Database){
  return {
-  async issue(actor:DeskRole,subject:string,email?:string){
+  async issue(actor:DeskRole,subject:string,email?:string,remembered=false){
     const token=randomBytes(24).toString('base64url')
-    await db.query('INSERT INTO access_sessions(digest,actor,subject,email) VALUES($1,$2,$3,$4)',[digest(token),actor,subject,email??null])
+    await db.query('INSERT INTO access_sessions(digest,actor,subject,email,remembered) VALUES($1,$2,$3,$4,$5)',[digest(token),actor,subject,email??null,remembered])
     return token
   },
   async account(token:string){
-    const row=(await db.query<{actor:DeskRole,subject:string,email:string|null}>(`SELECT actor,subject,email FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]
+    const row=(await db.query<{actor:DeskRole,subject:string,email:string|null,enabled:boolean}>(`SELECT actor,subject,email,subscription IS NOT NULL AS enabled FROM access_sessions WHERE digest=$1 AND staff_active(access_sessions)`,[digest(token)])).rows[0]
     if(!row)throw new UnauthorizedException()
     return row
   },
   async resolve(token:string,touch=true){
     if(!token)return
-    if(!touch)return (await db.query<{actor:DeskRole}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]?.actor
-    return (await db.query<{actor:DeskRole}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours' RETURNING actor`,[digest(token)])).rows[0]?.actor
+    if(!touch)return (await db.query<{actor:DeskRole}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND staff_active(access_sessions)`,[digest(token)])).rows[0]?.actor
+    return (await db.query<{actor:DeskRole}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND staff_active(access_sessions) RETURNING actor`,[digest(token)])).rows[0]?.actor
   },
   async logout(token:string){
-    await db.query('UPDATE access_sessions SET revoked=true WHERE digest=$1',[digest(token)])
+    await db.query('UPDATE access_sessions SET revoked=true,subscription=null,push_id=null WHERE digest=$1',[digest(token)])
   }
  }
 }

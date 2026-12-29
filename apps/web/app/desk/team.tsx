@@ -1,6 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {MessageCircle, X} from 'lucide-react'
 import {departments} from '../../../../packages/contracts/operations'
+import {StaffAlerts} from '../alerts'
 import {post,date} from '../client'
 
 type Profile={email:string,state?:string,position?:string,department?:string}
@@ -86,11 +87,19 @@ function Department({department,logout}:{department:string,logout:()=>void}){
  }
  useEffect(()=>{void load()},[])
  return <div className="desk"><div className="office previewOffice"><div className="heading"><div><small>DEPARTMENT HEAD · INDORE</small><h1>{department}</h1></div><button onClick={load}>Refresh</button><button onClick={logout}>Sign out</button></div>
+ <StaffAlerts role="Head" open={async code=>{
+   await load()
+   requestAnimationFrame(()=>{
+     const form=document.getElementById('dispatch-'+code)
+     if(form)form.scrollIntoView({block:'center'})
+     notify(form?'Selected '+code:code+' is no longer in the dispatch queue.')
+   })
+ }}/>
  <p role="status">{message}</p>
  {data&&<><h2>Dispatch queue · {data.cases.length}</h2>
  {!data.people.length&&<p>No available officers. Ask your supervisor to approve a team member.</p>}
  {!data.cases.length&&<p>No cases need assignment or handover.</p>}
- {data.cases.map(c=><form className="officeCard" key={c.code+c.version} onSubmit={async e=>{
+ {data.cases.map(c=><form className="officeCard" id={'dispatch-'+c.code} key={c.code+c.version} onSubmit={async e=>{
    e.preventDefault();wait(true)
    try{await post('staff/assign',{code:c.code,version:c.version,...Object.fromEntries(new FormData(e.currentTarget))});notify(c.code+' assigned.')}
    catch{notify('Assignment failed. Check capacity and eligibility, then try again.')}
