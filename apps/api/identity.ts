@@ -42,10 +42,15 @@ export async function identity(db:Database,config:z.infer<typeof identityConfig>
 
 export function staffSessions(db:Database){
  return {
-  async issue(actor:DeskRole,subject:string){
+  async issue(actor:DeskRole,subject:string,email?:string){
     const token=randomBytes(24).toString('base64url')
-    await db.query('INSERT INTO access_sessions(digest,actor,subject) VALUES($1,$2,$3)',[digest(token),actor,subject])
+    await db.query('INSERT INTO access_sessions(digest,actor,subject,email) VALUES($1,$2,$3,$4)',[digest(token),actor,subject,email??null])
     return token
+  },
+  async account(token:string){
+    const row=(await db.query<{actor:DeskRole,subject:string,email:string|null}>(`SELECT actor,subject,email FROM access_sessions WHERE digest=$1 AND NOT revoked AND seen>now()-interval '15 minutes' AND issued>now()-interval '8 hours'`,[digest(token)])).rows[0]
+    if(!row)throw new UnauthorizedException()
+    return row
   },
   async resolve(token:string,touch=true){
     if(!token)return

@@ -14,10 +14,12 @@ import {z} from 'zod'
 import {actions,officers,roles,factors,type Summary,type Detail,type Role,type Entry} from '../../packages/contracts/work'
 
 const code=z.string().regex(/^JS-[A-F0-9]{8}$/)
-export const staff=z.object({role:z.enum(roles),code:code.optional()}).strict()
+const employee=z.string().regex(/^Officer #[1-9]\d{0,9}$/) as z.ZodType<`Officer #${number}`>
+const actor=z.union([z.enum(roles),employee])
+export const staff=z.object({role:actor,code:code.optional()}).strict()
 export const change=z.object({
-  role:z.enum(roles),code,version:z.number().int().positive(),action:z.enum(actions),
-  note:z.string().trim().max(600).default(''),officer:z.enum(officers).optional(),
+  role:actor,code,version:z.number().int().positive(),action:z.enum(actions),
+  note:z.string().trim().max(600).default(''),officer:z.union([z.enum(officers),employee]).optional(),
   residentSummary:z.string().trim().min(10).max(400).optional(),
   severity:z.number().int().min(1).max(5).optional(),
   captureId:z.uuid().optional(),department:z.enum(departments).optional(),clip:clip.optional(),photo:image.optional()
@@ -136,7 +138,7 @@ export function workflow(db:PGlite,spatial=false){
       }
       return result
     },
-    async change(input:z.infer<typeof change>){
+    async change(input:z.infer<typeof change>,head?:number){
       if(input.photo||input.clip){
         requireRule(input.action==='proof'&&input.note.length>=10)
         requireRule((await db.query("SELECT 1 FROM cases WHERE code=$1 AND owner_name=$2 AND state='In progress' AND version=$3",[input.code,input.role,input.version])).rows.length)
@@ -164,6 +166,10 @@ export function workflow(db:PGlite,spatial=false){
             break
           case 'assign':
             requireRule(role==='Dispatcher'&&officer&&officer!==c.excluded&&officer!==c.owner_name&&['Registered','Reopened','Assigned','In progress'].includes(c.state)&&!c.extension_reason)
+            if(head){
+              requireRule((await tx.query(`SELECT id FROM staff_requests WHERE id=$1 AND department=$2 AND position='Head' AND state='Approved' FOR SHARE`,[head,c.department])).rows.length)
+              requireRule((await tx.query(`SELECT id FROM staff_requests WHERE 'Officer #'||id=$1 AND department=$2 AND position='Officer' AND state='Approved' FOR SHARE`,[officer,c.department])).rows.length)
+            }else requireRule(!officer.startsWith('Officer #')&&!(await tx.query("SELECT 1 FROM staff_requests WHERE department=$1 AND position='Head' AND state='Approved'",[c.department])).rows.length)
             if(c.owner_name)requireRule(note)
             await tx.query('SELECT name FROM roster WHERE name=$1 FOR UPDATE',[officer])
             requireRule((await eligible(tx,id,c.department,c.excluded)).some(item=>item.name===officer))
@@ -225,7 +231,7 @@ export function workflow(db:PGlite,spatial=false){
         }
         await tx.query('UPDATE problems SET state=$2,owner_name=$3,severity=$4,round=$5,extension_reason=$6 WHERE code=$1',[id,c.state,c.owner_name,c.severity,c.round,c.extension_reason])
         await snapshot(tx,id)
-        await record(tx,id,kind,role,action==='assign'?[officer,note].filter(Boolean).join(' · '):action==='severity'?severity+' / 5 · '+note:note)
+        await record(tx,id,kind,head?'Department head #'+head:role,action==='assign'?[officer,note].filter(Boolean).join(' · '):action==='severity'?severity+' / 5 · '+note:note)
         if(action==='accept')await reconcileReview(tx,id,c.round)
       })
     },

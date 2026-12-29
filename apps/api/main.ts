@@ -1,4 +1,6 @@
 import 'reflect-metadata'
+import {application,apply,decision,decide,member,departmentQueue} from './team'
+import {question,help} from './desk-help'
 import {citizenVision,staffVision,classify,inspectPhotos,visionEnabled} from './vision'
 import {linkReport,linkRequest} from './report-links'
 import {alertRequest,citizenAlerts,deliver,preference,pushConfig,pushRequest,staffAlerts} from './alerts'
@@ -64,6 +66,19 @@ async function main(){
     if(!role)throw new UnauthorizedException()
     if(role==='Viewer')throw new ForbiddenException()
     return role
+  }
+  const accounts=staffSessions(store.db)
+  async function applicant(raw:string){
+    if(!cloud||await resolve(raw)!=='Viewer')throw new ForbiddenException()
+    const account=await accounts.account(cookie(raw))
+    if(!account.email)throw new ForbiddenException()
+    return {...account,email:account.email}
+  }
+  async function approved(raw:string,position:'Head'|'Viewer'){
+    const account=await applicant(raw)
+    const row=await member(store.db,account.subject)
+    if(row?.state!=='Approved'||row.position!==position)throw new ForbiddenException()
+    return row
   }
   const work=store.work
   await work.sweep()
@@ -149,8 +164,16 @@ async function main(){
     async exchange(@Body() body:unknown,@Res({passthrough:true}) res:HttpResponse){
       const parsed=staffToken.safeParse(body)
       if(!cloud||!parsed.success)throw new UnauthorizedException()
-      const {actor,subject}=await cloud.login(parsed.data.accessToken)
-      const token=await staffSessions(store.db).issue(actor,subject)
+      const login=await cloud.login(parsed.data.accessToken)
+      const {subject}=login
+      const employee=login.actor==='Viewer'?await member(store.db,subject):null
+      const actor=employee?.state==='Approved'&&employee.position==='Officer'?`Officer #${employee.id}` as const:login.actor
+      const token=await accounts.issue(actor,subject,'email' in login?login.email:undefined)
+      if(employee?.state==='Approved'&&employee.position==='Officer'&&
+        !(await store.db.query("SELECT 1 FROM staff_requests WHERE id=$1 AND state='Approved'",[employee.id])).rows.length){
+        await accounts.logout(token)
+        throw new ForbiddenException()
+      }
       res.cookie('js_staff',token,{path:'/v1',secure:hosted,httpOnly:true,sameSite:'strict',maxAge:28800000})
       return {role:actor}
     }
@@ -191,9 +214,49 @@ async function main(){
     }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
     overview(){return readOverview()}
+    @Post('staff/profile') @HttpCode(200)
+    async profile(@Headers('cookie') raw:string){
+      const {subject,email}=await applicant(raw)
+      const row=await member(store.db,subject)
+      return {email,state:row?.state,department:row?.department,position:row?.position}
+    }
+    @Post('staff/apply') @HttpCode(200)
+    async requestAccess(@Headers('cookie') raw:string,@Body() body:unknown){
+      const {subject,email}=await applicant(raw)
+      return validated(application,body,input=>apply(store.db,subject,email,input))
+    }
+    @Post('staff/team') @HttpCode(200)
+    async team(@Headers('cookie') raw:string){
+      if(await current(raw)!=='Supervisor')throw new ForbiddenException()
+      return (await store.db.query("SELECT id,name,email,department,position,state FROM staff_requests WHERE state IN ('Pending','Approved') ORDER BY id DESC")).rows
+    }
+    @Post('staff/decision') @HttpCode(200)
+    async reviewStaff(@Headers('cookie') raw:string,@Body() body:unknown){
+      if(await current(raw)!=='Supervisor')throw new ForbiddenException()
+      const admin=auth?'Supervisor':(await accounts.account(cookie(raw))).subject
+      return validated(decision,body,input=>decide(store.db,admin,input))
+    }
+    @Post('staff/department') @HttpCode(200)
+    async department(@Headers('cookie') raw:string){
+      return departmentQueue(store.db,(await approved(raw,'Head')).department)
+    }
+    @Post('staff/assign') @HttpCode(200)
+    async assign(@Headers('cookie') raw:string,@Body() body:unknown){
+      const head=await approved(raw,'Head')
+      return validated(change.pick({code:true,version:true,officer:true,note:true}),body,async input=>{
+        await work.change({...input,role:'Dispatcher',action:'assign'},head.id)
+        return {ok:true}
+      })
+    }
+    @Post('staff/help') @HttpCode(200)
+    async assistant(@Headers('cookie') raw:string,@Body() body:unknown){
+      if(await resolve(raw)==='Viewer')await approved(raw,'Head')
+      else await current(raw)
+      return validated(question,body,input=>help(input.message))
+    }
     @Post('staff/samples') @HttpCode(200)
     async samples(@Headers('cookie') raw:string){
-      if(await resolve(raw)!=='Viewer')throw new ForbiddenException()
+      await approved(raw,'Viewer')
       return (await store.db.query(`SELECT c.code,c.ward,c.category,c.state,c.registered_at,c.escalated,c.description,
         (SELECT score FROM snapshots WHERE code=c.code ORDER BY id DESC LIMIT 1) AS score
         FROM cases c JOIN reports r ON r.id=c.report_id
@@ -255,12 +318,14 @@ async function main(){
     @Post('demo/queue') @HttpCode(200) @Header('Cache-Control','no-store')
     async queue(@Body() body:unknown,@Headers('cookie') raw:string){
       const actor=await current(raw)
-      return validated<z.infer<typeof staff>,unknown>(staff,body,async c=>{if(c.role!==actor)throw new Denied();return c.code?work.detail(actor,c.code):work.list(actor)})
+      return validated<z.infer<typeof staff>,unknown>(staff,body,async c=>{if(c.role!==actor)throw new Denied();if(!c.code)return work.list(actor)
+        const detail=await work.detail(actor,c.code)
+        return cloud&&actor==='Dispatcher'?{...detail,headDispatch:true,choices:[]}:detail})
     }
     @Post('demo/actions') @HttpCode(200)
     async action(@Body() body:unknown,@Headers('cookie') raw:string){
       const actor=await current(raw)
-      return validated(change,body,async c=>{if(c.role!==actor)throw new Denied();await work.change({...c,role:actor});return {ok:true}})
+      return validated(change,body,async c=>{if(c.role!==actor||cloud&&c.action==='assign')throw new Denied();await work.change({...c,role:actor});return {ok:true}})
     }
     @Post('tracking/timeline') @HttpCode(200) @Header('Cache-Control','no-store')
     timeline(@Body() body:unknown){
@@ -307,7 +372,7 @@ async function main(){
         if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
       }
       const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')
-      if(!await rate(String(key)+req.path,/\/(transcribe|vision)/.test(req.path)?6:login?15:180))return res.sendStatus(429)
+      if(!await rate(String(key)+req.path,/\/(transcribe|vision|help)/.test(req.path)?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}
     next()
   })

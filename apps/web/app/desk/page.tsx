@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react'
 import {roles,officers,factors,type DeskRole,type PreviewCase,type Role,type Action,type Summary,type Detail} from '../../../../packages/contracts/work'
 import {post,date} from '../client'
 import './desk.css'
+import {Access,Directory,DeskHelp} from './team'
 
 import {Dashboard,CaseTable,Export} from './dashboard'
 import {LayoutDashboard,Inbox,ChartColumn,FileSpreadsheet,RefreshCw,LogOut,UserRound} from 'lucide-react'
@@ -62,8 +63,8 @@ export default function Desk(){
  if(actor===undefined)return <p className="skeleton">Checking staff access…</p>
  if(!actor&&cloud)return <><section><small>INDORE · MUNICIPAL OPERATIONS</small><h1>Staff desk<span>.</span></h1><p>Sign in to manage assignments, check deadlines and review repair evidence.</p><img className="skyline" src="/indore.webp" alt=""/></section><CloudLogin config={cloud} onLogin={setActor}/></>
  if(!actor&&sso)return <section><h1>Staff access</h1><a className="button" href="/v1/auth/start">Sign in with government account</a></section>
- if(actor==='Viewer')return <PreviewDesk logout={logout} error={error}/>
- if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/></div>
+ if(actor==='Viewer')return <Access logout={logout}><PreviewDesk logout={logout} error={error}/></Access>
+ if(actor)return <div className="desk">{error&&<p role="alert">{error}</p>}<Queue role={actor} logout={logout}/><DeskHelp/></div>
  return <><section><small>MUNICIPAL OPERATIONS</small><h1>Staff sign in<span>.</span></h1>
    <p>Choose your local account. Dispatchers assign work, officers submit evidence and supervisors review repairs.</p>
    <p>For this preview, find the generated passcodes in <code>.local/staff.json</code> on the host computer.</p></section>
@@ -127,15 +128,16 @@ function Queue({role,logout}:{role:Role,logout:()=>void}){
    <aside className="rail">
      <div className="staffID"><UserRound size={22}/><div><strong>{role}</strong><span>Indore pilot</span></div></div>
      {sections.map(([name,Icon])=>name==='Insights & policies'&&role!=='Dispatcher'&&role!=='Supervisor'?null:<button key={name} aria-pressed={view===name} onClick={()=>{setView(name);setDept('')}}><Icon size={18}/>{name}</button>)}
+     {role==='Supervisor'&&<button aria-pressed={view==='Staff access'} onClick={()=>setView('Staff access')}><UserRound size={18}/>Staff access</button>}
      <button onClick={logout}><LogOut size={17}/>Sign out</button>
    </aside>
    <div className="officeMain">
    <div className="heading"><div><small>INDORE · STAFF DESK</small><h1>{view}</h1></div>
-   {view!=='Insights & policies'&&<select value={ward} onChange={e=>choose(e.target.value)} aria-label="Ward"><option value="">All wards</option>{indoreWards.map(w=><option key={w}>{w}</option>)}</select>}
+   {view!=='Staff access'&&view!=='Insights & policies'&&<select value={ward} onChange={e=>choose(e.target.value)} aria-label="Ward"><option value="">All wards</option>{indoreWards.map(w=><option key={w}>{w}</option>)}</select>}
    <button onClick={()=>reload(refresh+1)}><RefreshCw size={16}/>Refresh</button></div>
    <StaffAlerts role={role} open={code=>{choose('');showQueue('All',code);reload(n=>n+1)}}/>
    {error&&<p role="alert">{error}</p>}
-   {!loaded?!error&&<p className="skeleton">Loading cases…</p>:view==='Dashboard'?<Dashboard rows={scoped} all={rows} ward={ward} choose={choose} filter={showQueue} open={code=>showQueue('All',code)}/>:view==='Reports'?<>
+   {view==='Staff access'&&role==='Supervisor'?<Directory refresh={refresh}/>:!loaded?!error&&<p className="skeleton">Loading cases…</p>:view==='Dashboard'?<Dashboard rows={scoped} all={rows} ward={ward} choose={choose} filter={showQueue} open={code=>showQueue('All',code)}/>:view==='Reports'?<>
    <div className="reportControls">{departmentPicker}<select aria-label="Period" value={period} onChange={e=>periodChange(e.target.value)}><option value="">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><Export rows={reportRows}/></div>
    <section className="officeCard"><h2>Case summary · {reportRows.length}</h2><p>Includes cases visible to your role. Photos, reporter details and descriptions are excluded.</p><CaseTable rows={reportRows} open={code=>showQueue('All',code)}/></section>
    </>:view==='Insights & policies'?<Operations role={role} rows={rows} refresh={()=>reload(x=>x+1)}/>:<>
@@ -234,7 +236,7 @@ function Panel({c,role,rows,refresh}:{c:Detail,role:Role,rows:Summary[],refresh:
      {dispatch&&<>
        {c.state==='Registered'&&<><label>Responsible department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
        {department!==c.department&&button('route','Change department with reason')}</>}
-       {['Registered','Assigned','Reopened','In progress'].includes(c.state)&&!c.extension_reason&&<>
+       {c.headDispatch?<p>The department head assigns officers. Check Staff access with a supervisor if the post is vacant.</p>:['Registered','Assigned','Reopened','In progress'].includes(c.state)&&!c.extension_reason&&<>
          <label>Available officers · specialty and workload<select value={officer} onChange={e=>setOfficer(e.target.value as typeof officer)}>{choices.map(o=><option value={o.name} key={o.name}>{o.name} · {o.count}/{o.capacity} · {o.specialty} {o.resources}</option>)}</select></label>
          {choices.length?c.owner_name?<><small>Enter a handover reason. The new officer must start work. The deadline stays the same.</small>{button('assign','Reassign work')}</>:button('assign','Assign work',0):<p>No other eligible officers available.</p>}</>}
        <label>Severity<select value={severity} onChange={e=>setSeverity(Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>{button('severity','Save severity with reason')}

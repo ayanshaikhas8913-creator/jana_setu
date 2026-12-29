@@ -24,7 +24,7 @@ export function supabaseStaff(url:string,key:string,city:string){
     const methods=data.claims.amr?.map(m=>typeof m==='string'?m:m.method)??[]
     if(methods.includes('oauth')){
       if(city!=='indore'||!instituteAccount(user)||user.identities?.some(i=>!['email','google'].includes(i.provider)))return
-      if(!user.app_metadata.janasetu_role&&!user.app_metadata.janasetu_city)return {actor:'Viewer' as const,subject:user.id}
+      if(!user.app_metadata.janasetu_role&&!user.app_metadata.janasetu_city)return {actor:'Viewer' as const,subject:user.id,email:user.email!.toLowerCase()}
     }else if(!methods.includes('password'))return
     return staffClaims({...user.app_metadata,sub:user.id,acr:data.claims.aal},city,'aal2')
   }

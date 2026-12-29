@@ -14,7 +14,7 @@
 
 # JanaSetu
 
-When three neighbours report the same pothole, the road crew needs one work order and all three residents need an answer. JanaSetu links matching reports to a shared case while keeping each submission private. A dispatcher assigns the repair, a supervisor reviews the evidence, and residents confirm whether the work held up.
+When three neighbours report the same pothole, the road crew needs one work order and all three residents need an answer. JanaSetu links matching reports to a shared case while keeping each submission private. A department head assigns the repair in the [Indore staff pilot](docs/staff-hierarchy.md), a supervisor reviews the evidence, and residents confirm whether the work held up.
 
 **A photo alone cannot close a case.** The default deadline runs for 48 hours from registration, including the time spent reviewing evidence. A resident who answers **No** reopens the case. Silence leaves it open.
 
@@ -76,7 +76,7 @@ flowchart LR
 ### What each team can see
 
 - **Residents** can use Hindi or English prompts, attach photos, audio or video, review updates and request withdrawal. Voice and video suggestions can be switched off before selecting a file. The web report form accepts MP4 and WebM clips up to 40 MB and 60 seconds on supported browsers. Larger clips must compress to 3 MB on the device. Review the draft before filing.
-- **Dispatchers** can correct routing, inspect priority history and choose eligible officers based on specialty, availability and workload.
+- **Dispatchers** can correct routing, inspect priority history and assign work in the local demo. In the hosted Indore pilot only an approved **department head** assigns work to approved officers in that department.
 - **Field officers** see assigned cases, submit evidence and request deadline extensions with a reason.
 - **Supervisors** review evidence, approve policy changes, manage capacity, inspect access logs and retry failed background jobs.
 

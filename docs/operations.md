@@ -37,7 +37,7 @@ Set `CITY_ID`, `DATABASE_URL` (restricted city login), `DB_CA_PATH` (Supabase CA
 
 ### Staff access with Supabase
 
-Provision named staff through Supabase Auth. Assign each person a unique slot from `packages/contracts/work.ts` in administrator-controlled app metadata. Set `janasetu_city` to the deployment's CITY_ID and `janasetu_role` to the exact slot name. The application ignores user-editable metadata.
+Follow the [Indore onboarding and dispatch guide](staff-hierarchy.md) for new institute employees. For pre-provisioned managers only, assign each person a unique slot from `packages/contracts/work.ts` in administrator-controlled app metadata. Set `janasetu_city` to the deployment's CITY_ID and `janasetu_role` to the exact slot name. The application ignores user-editable metadata.
 
 Set `SUPABASE_URL` to the project's HTTPS origin without a trailing slash, `SUPABASE_PUBLISHABLE_KEY` to its publishable key and `STAFF_AUTH=supabase`. Restart the API. Staff sign in at /desk with email and password, enroll an authenticator and enter its six-digit code. Only a verified TOTP factor and an aal2 session qualify for the application cookie. The cookie expires after eight hours or fifteen minutes of inactivity. Revoke outstanding access_sessions for a subject when changing their assignment. Sign-out ends the application session.
 

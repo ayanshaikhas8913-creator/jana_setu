@@ -23,7 +23,7 @@ export function Management(){
    }}><h3>{p.name}</h3>
      <label><input style={{width:'auto',display:'inline'}} name="available" type="checkbox" defaultChecked={p.available}/> Available for new assignments</label>
      <label>Capacity<input type="number" required name="capacity" min={1} max={200} defaultValue={p.capacity}/></label>
-     <label>Specialty<select name="specialty" defaultValue={p.specialty}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
+     {p.name.startsWith('Officer #')?<><p>{p.specialty}</p><input type="hidden" name="specialty" value={p.specialty}/></>:<label>Specialty<select name="specialty" defaultValue={p.specialty}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>}
      <label>Equipment and resources<input name="resources" maxLength={200} defaultValue={p.resources}/></label>
      <button>Update {p.name}</button>
    </form>)}

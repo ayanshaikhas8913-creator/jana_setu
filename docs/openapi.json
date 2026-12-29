@@ -517,9 +517,501 @@
         }
       }
     },
+    "/v1/staff/profile": {
+      "post": {
+        "summary": "My staff application",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/apply": {
+      "post": {
+        "summary": "Request staff access",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 70
+                  },
+                  "department": {
+                    "type": "string",
+                    "enum": [
+                      "Public Works",
+                      "Water supply",
+                      "Sanitation",
+                      "Streetlights",
+                      "Sewerage",
+                      "Parks",
+                      "Traffic",
+                      "Electricity",
+                      "Public buildings",
+                      "General triage"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "Officer",
+                      "Head",
+                      "Viewer"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "department",
+                  "position"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/team": {
+      "post": {
+        "summary": "Supervisor staff directory",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/decision": {
+      "post": {
+        "summary": "Review or revoke staff access",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "Approved",
+                      "Rejected",
+                      "Revoked"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/department": {
+      "post": {
+        "summary": "Department head queue",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/assign": {
+      "post": {
+        "summary": "Assign within department",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^JS-[A-F0-9]{8}$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "officer": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Asha Rao",
+                          "Dev Shah",
+                          "Ira Sen"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^Officer #[1-9]\\d{0,9}$"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 600
+                  }
+                },
+                "required": [
+                  "code",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/v1/staff/help": {
+      "post": {
+        "summary": "Employee workflow assistant",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-JanaSetu",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "local"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Version or state conflict"
+          },
+          "429": {
+            "description": "Rate limit"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
     "/v1/staff/samples": {
       "post": {
-        "summary": "Read-only synthetic cases for verified institute viewers",
+        "summary": "Read-only synthetic cases for approved institute viewers",
         "security": [
           {
             "session": []
@@ -1068,13 +1560,21 @@
                 "type": "object",
                 "properties": {
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "Dispatcher",
-                      "Supervisor",
-                      "Asha Rao",
-                      "Dev Shah",
-                      "Ira Sen"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Dispatcher",
+                          "Supervisor",
+                          "Asha Rao",
+                          "Dev Shah",
+                          "Ira Sen"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^Officer #[1-9]\\d{0,9}$"
+                      }
                     ]
                   },
                   "code": {
@@ -1143,13 +1643,21 @@
                 "type": "object",
                 "properties": {
                   "role": {
-                    "type": "string",
-                    "enum": [
-                      "Dispatcher",
-                      "Supervisor",
-                      "Asha Rao",
-                      "Dev Shah",
-                      "Ira Sen"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Dispatcher",
+                          "Supervisor",
+                          "Asha Rao",
+                          "Dev Shah",
+                          "Ira Sen"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^Officer #[1-9]\\d{0,9}$"
+                      }
                     ]
                   },
                   "code": {
@@ -1184,11 +1692,19 @@
                     "maxLength": 600
                   },
                   "officer": {
-                    "type": "string",
-                    "enum": [
-                      "Asha Rao",
-                      "Dev Shah",
-                      "Ira Sen"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Asha Rao",
+                          "Dev Shah",
+                          "Ira Sen"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^Officer #[1-9]\\d{0,9}$"
+                      }
                     ]
                   },
                   "residentSummary": {

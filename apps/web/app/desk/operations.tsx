@@ -51,7 +51,7 @@ export function Operations({rows,role,refresh}:{rows:Summary[],role:Role,refresh
    })}</div>
    {role==='Supervisor'&&<><Management/><Privacy/></>}
    <h3>Officer workload</h3>
-   {officers.map(o=><p key={o}>{o} · {open.filter(r=>r.owner_name===o).length} active assignments</p>)}
+   {Array.from(new Set([...officers,...open.flatMap(r=>r.owner_name?[r.owner_name]:[])])).map(o=><p key={o}>{o} · {open.filter(r=>r.owner_name===o).length} active assignments</p>)}
    {role==='Supervisor'&&<details><summary>Access log · Last 100 case and media reads</summary>
      <button onClick={async()=>{try{setAudit(await post('staff/audit',{}))}catch{setMessage('Access log unavailable.')}}}>Load access log</button>
      {audit?.map((row,i)=><p key={i}>{date(row.at)} · {row.actor} · {row.code}</p>)}

@@ -1,3 +1,5 @@
+import {application,decision} from './team'
+import {question} from './desk-help'
 import {writeFileSync} from 'node:fs'
 import {z} from 'zod'
 import {credentials} from './auth'
@@ -36,7 +38,14 @@ endpoint('auth/start','Start OIDC flow')
 endpoint('auth/callback','Exchange OIDC code with PKCE, state and nonce validation')
 endpoint('auth/login','Local staff login',credentials)
 endpoint('auth/supabase','Exchange a verified staff MFA token for a session',staffToken)
-endpoint('staff/samples','Read-only synthetic cases for verified institute viewers',empty,'session')
+endpoint('staff/profile','My staff application',empty,'session')
+endpoint('staff/apply','Request staff access',application,'session')
+endpoint('staff/team','Supervisor staff directory',empty,'session')
+endpoint('staff/decision','Review or revoke staff access',decision,'session')
+endpoint('staff/department','Department head queue',empty,'session')
+endpoint('staff/assign','Assign within department',change.pick({code:true,version:true,officer:true,note:true}),'session')
+endpoint('staff/help','Employee workflow assistant',question,'session')
+endpoint('staff/samples','Read-only synthetic cases for approved institute viewers',empty,'session')
 endpoint('auth/me','Session and sign-in mode',empty)
 endpoint('auth/logout','Revoke session',empty)
 endpoint('capabilities','Reporting options. For external media, disclose scanning and send X-Media-Scan=external with attachments.',empty)

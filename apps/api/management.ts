@@ -6,7 +6,7 @@ import type {Database,Query} from './database'
 const revision=z.number().int().nonnegative()
 export const settings=z.discriminatedUnion('action',[
  z.object({action:z.literal('list')}).strict(),
- z.object({action:z.literal('officer'),name:z.enum(officers),available:z.boolean(),capacity:z.number().int().min(1).max(200),
+ z.object({action:z.literal('officer'),name:z.union([z.enum(officers),z.string().regex(/^Officer #[1-9]\d{0,9}$/)]),available:z.boolean(),capacity:z.number().int().min(1).max(200),
   specialty:z.enum(departments),resources:z.string().trim().max(200),revision}).strict(),
  z.object({action:z.literal('deadline'),department:z.enum(departments),hours:z.number().int().min(1).max(336),extension:z.number().int().min(1).max(168),revision}).strict()
 ])
@@ -15,7 +15,8 @@ export async function manage(db:Database,actor:Role,input:z.infer<typeof setting
  return db.transaction(async tx=>{
    if(input.action!=='list'){
      const result=input.action==='officer'?
-       await tx.query('UPDATE roster SET available=$1,capacity=$2,specialty=$3,resources=$4,revision=revision+1 WHERE name=$5 AND revision=$6 RETURNING name',[input.available,input.capacity,input.specialty,input.resources,input.name,input.revision]):
+       await tx.query(`UPDATE roster SET available=$1,capacity=$2,specialty=$3,resources=$4,revision=revision+1 WHERE name=$5 AND revision=$6 AND (name NOT LIKE 'Officer #%'
+       OR EXISTS(SELECT 1 FROM staff_requests WHERE 'Officer #'||id=$5 AND state='Approved' AND department=$3)) RETURNING name`,[input.available,input.capacity,input.specialty,input.resources,input.name,input.revision]):
        await tx.query(`INSERT INTO service_rules(department,hours,extension) SELECT $1,$2,$3 WHERE $4::int=0 OR EXISTS(SELECT 1 FROM service_rules WHERE department=$1)
          ON CONFLICT(department) DO UPDATE SET hours=$2,extension=$3,revision=service_rules.revision+1 WHERE service_rules.revision=$4 RETURNING department`,[input.department,input.hours,input.extension,input.revision])
      if(!result.rows.length)throw new ConflictException()
