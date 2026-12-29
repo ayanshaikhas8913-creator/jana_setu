@@ -180,6 +180,9 @@ async function main(){
       const login=await cloud.login(parsed.data.accessToken)
       const {subject}=login
       const employee=login.actor==='Viewer'?await member(store.db,subject):null
+      const approved=login.actor!=='Viewer'||employee?.state==='Approved'
+      if(parsed.data.preparePassword)return {approved}
+      if(!approved&&'passwordLogin' in login&&login.passwordLogin)throw new ForbiddenException()
       const actor=employee?.state==='Approved'&&employee.position==='Officer'?`Officer #${employee.id}` as const:login.actor
       const remember=parsed.data.remember===true
       const token=await accounts.issue(actor,subject,'email' in login?login.email:undefined,remember)
@@ -190,6 +193,14 @@ async function main(){
       }
       res.cookie('js_staff',token,{path:'/v1',secure:hosted,httpOnly:true,sameSite:'strict',maxAge:remember?(actor==='Supervisor'?1:7)*86400000:28800000})
       return {role:actor}
+    }
+    @Post('auth/end-sessions') @HttpCode(200)
+    async endSessions(@Body() body:unknown){
+      const input=staffToken.pick({accessToken:true}).safeParse(body)
+      if(!cloud||!input.success)throw new UnauthorizedException()
+      const subject=await cloud.subjectForLogout(input.data.accessToken)
+      await accounts.logoutAll(subject)
+      return {ok:true}
     }
     @Post('auth/me') @HttpCode(200) @Header('Cache-Control','no-store')
     async me(@Headers('cookie') raw:string){return {role:(await resolve(raw))??null,sso:!!sso,supabase:cloud?.config}}
@@ -391,7 +402,7 @@ async function main(){
         if(mediaMode()==='cloudmersive'&&!['external','cloudmersive'].includes(String(req.headers['x-media-scan'])))return res.sendStatus(403)
         if(!await rate(String(key)+':attachments',8))return res.sendStatus(429)
       }
-      const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')
+      const login=req.path.endsWith('/login')||req.path.endsWith('/supabase')||req.path.endsWith('/link')||req.path.endsWith('/end-sessions')
       if(!await rate(String(key)+req.path,/\/(transcribe|vision|help)/.test(req.path)?6:login?15:180))return res.sendStatus(429)
     }catch{return res.sendStatus(503)}
     next()

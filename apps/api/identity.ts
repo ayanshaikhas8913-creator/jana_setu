@@ -57,6 +57,9 @@ export function staffSessions(db:Database){
     if(!touch)return (await db.query<{actor:DeskRole}>(`SELECT actor FROM access_sessions WHERE digest=$1 AND staff_active(access_sessions)`,[digest(token)])).rows[0]?.actor
     return (await db.query<{actor:DeskRole}>(`UPDATE access_sessions SET seen=now() WHERE digest=$1 AND staff_active(access_sessions) RETURNING actor`,[digest(token)])).rows[0]?.actor
   },
+  async logoutAll(subject:string){
+    await db.query('UPDATE access_sessions SET revoked=true,subscription=null,push_id=null WHERE subject=$1 AND NOT revoked',[subject])
+  },
   async logout(token:string){
     await db.query('UPDATE access_sessions SET revoked=true,subscription=null,push_id=null WHERE digest=$1',[digest(token)])
   }
