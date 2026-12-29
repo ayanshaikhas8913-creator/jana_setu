@@ -2415,11 +2415,19 @@
                         "const": "officer"
                       },
                       "name": {
-                        "type": "string",
-                        "enum": [
-                          "Asha Rao",
-                          "Dev Shah",
-                          "Ira Sen"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "Asha Rao",
+                              "Dev Shah",
+                              "Ira Sen"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^Officer #[1-9]\\d{0,9}$"
+                          }
                         ]
                       },
                       "available": {
