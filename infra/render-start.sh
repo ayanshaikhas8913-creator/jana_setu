@@ -7,4 +7,4 @@ printf '%s\n' "${DB_CA_PEM:?Missing database certificate}" > "$DB_CA_PATH"
 unset DB_CA_PEM
 exec node_modules/.bin/concurrently -k \
   "node --import tsx apps/api/main.ts" \
-  "node node_modules/next/dist/bin/next start apps/web -H 0.0.0.0 -p ${PORT:?Missing port}"
+  "node infra/wait-for-api.mjs && exec node node_modules/next/dist/bin/next start apps/web -H 0.0.0.0 -p ${PORT:?Missing port}"
