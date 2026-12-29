@@ -16,7 +16,7 @@ import {ownRequest,ownData,reviewRequest,reviewPrivacy} from './privacy'
 import {captureInput,issueCapture} from './capture'
 import {localSpeech,speechInput,transcribe,voiceKey} from './speech'
 import {manage,settings} from './management'
-import {assess,groqCategories} from './intelligence'
+import {assess,groqCategories,geminiKey} from './intelligence'
 import {startWorker} from './jobs'
 import {validSignature,waConfig,whatsapp} from './channel'
 import {NestFactory} from '@nestjs/core'
@@ -113,7 +113,7 @@ async function main(){
     capabilities(){
       const media=mediaMode()
       const pcm=media!=='disabled'&&localSpeech()
-      return {media:media==='cloudmersive'?'external':media,vision:visionEnabled(),suggestions:groqCategories(),speech:pcm||!!voiceKey(),pcm,spatial:!!process.env.DATABASE_URL,hosted}
+      return {media:media==='cloudmersive'?'external':media,vision:visionEnabled(),suggestions:groqCategories()||!!geminiKey(),speech:pcm||!!voiceKey(),pcm,spatial:!!process.env.DATABASE_URL,hosted}
     }
     @Get('health')
     async health(){await store.db.query('SELECT 1');return {status:'ok'}}

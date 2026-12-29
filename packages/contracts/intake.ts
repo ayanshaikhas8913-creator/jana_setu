@@ -7,8 +7,9 @@ export type Draft = {
   place?:string
   gps?:{lat:number,lng:number,ward:string,department?:string,population:number}
   description?:string
+  suggested?:boolean
   confirmed?:boolean
   consent?:string
 }
-export type Reply = Pick<Draft,'step'|'category'|'place'> & {version:number,code?:string,token?:string}
+export type Reply = Pick<Draft,'step'|'category'|'place'> & {version:number,department?:string,code?:string,token?:string}
 export type Tracking = {code:string,category:string,ward:string,department:string,state:string,registered_at:string,due_at:string}

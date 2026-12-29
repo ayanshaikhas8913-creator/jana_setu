@@ -212,3 +212,8 @@ a.secondary,button.secondary{background:var(--card);border:1px solid var(--field
  .office .officeCard:has(.rowTitle) th:nth-child(3),.office .officeCard:has(.rowTitle) td:nth-child(3),.office .officeCard:has(.rowTitle) th:nth-child(n+5),.office .officeCard:has(.rowTitle) td:nth-child(n+5){display:none}
 }
 @media print{.shell .rail,.shell .reportControls,.shell .alerts,.shell .heading button{display:none!important}.shell .office{display:block}.shell .tableScroll{overflow:visible}}
+.wizard .reportRoute{margin:16px 0;padding:14px 16px;border-left:3px solid var(--green);background:var(--wash);border-radius:4px 12px 12px 4px;overflow-wrap:anywhere}
+.wizard .reportRoute strong{display:block;font-size:19px;color:var(--green);margin:3px 0}
+.wizard .reportRoute p{font-size:14px;margin:4px 0}
+.wizard .reportRoute button.sample{width:auto;margin:4px 0 0;text-decoration:underline;padding:7px 0}
+.wizard p{overflow-wrap:anywhere}

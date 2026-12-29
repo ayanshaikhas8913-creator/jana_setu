@@ -1,3 +1,4 @@
+import {geminiKey} from './intelligence'
 import {z} from 'zod'
 export const question=z.object({message:z.string().trim().min(2).max(400)}).strict()
 const guide=[
@@ -6,7 +7,7 @@ const guide=[
  'Officers open Case queue, start their assigned work and submit repair evidence for review. Supervisors review evidence and extension requests.',
  'Roads go to Public Works, rubbish to Sanitation, leaking supply pipes to Water supply, blocked drains to Sewerage and broken street lamps to Streetlights. Check ownership before referring utility or traffic matters.'
 ]
-export async function help(message:string,key=process.env.GEMINI_API_KEY){
+export async function help(message:string,key=geminiKey()){
  if(/@|\d{4}|https?:|JS-\w+|\+\d|(?:\d[\s.-]*){7}/i.test(message))return {answer:'Please remove contact details, codes and links. Ask a general workflow question.'}
  const fallback=guide[/rout|road|water|drain|light|garbage/i.test(message)?3:/assign|head|dispatch/i.test(message)?1:/proof|repair|start|evidence/i.test(message)?2:0]
  if(key)try{

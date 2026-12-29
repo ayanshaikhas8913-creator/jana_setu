@@ -31,7 +31,7 @@ function prompt(r:Reply,origin:string){
  switch(r.step){
    case 'describe':return 'Describe the issue in Hindi or English, or attach one photo, voice note or short video. समस्या बताइए।'
    case 'select':return 'Choose a category by number. '+categories.map((c,i)=>(i+1)+'. '+c).join(' · ')
-   case 'category':return r.category+'? YES / NO'
+   case 'category':return r.category+(r.department&&r.department!==r.category?' · '+r.department:'')+'? YES / NO'
    case 'locate':return process.env.JANASETU_MODE==='hosted'?'Share the issue location as a map pin.':'Choose a location by number. '+places.map((p,i)=>(i+1)+'. '+p).join(' · ')
    case 'location':return r.place+'? YES / NO'
    case 'done':return 'Registered '+r.code+' · '+origin+'/track#'+r.token
@@ -110,7 +110,7 @@ export function whatsapp(store:Store,config:Config,request=fetch,speechKey=voice
        throw e
      }
      await stage(pending)
-     if(msg.audio&&!raw&&speechKey())return reply('Reply TRANSCRIBE to send this audio to Groq Whisper, SKIP for manual review, or type your own description.')
+     if(msg.audio&&!raw&&speechKey())return reply('Reply TRANSCRIBE to turn this audio into text using a speech service, SKIP for manual review, or type your own description.')
      raw=raw||'Media report'
    }else if(s?.step==='describe'&&pending.clip){
      if(/^TRANSCRIBE$/i.test(raw)){

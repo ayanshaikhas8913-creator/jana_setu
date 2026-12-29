@@ -18,12 +18,20 @@ export function normalize(value:string){
 }
 // Only approved civic vocabulary may leave the server for category suggestions.
 const vocabulary=new Set([...Object.values(terms),'sewage','park','power','traffic','signal','school','building','pipe','blocked','overflow','open','dangerous','flood','street','dark','tree','fallen','severe','major','minor'])
-export function safeTerms(text:string){return normalize(text).split(' ').filter(w=>vocabulary.has(w)).join(' ')}
-async function gemini(model:string,method:string,payload:unknown){
- if(!/^[\w.-]+$/.test(model)||!process.env.GEMINI_KEY)throw Error('AI unavailable')
- const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':'+method,{
-   headers:{'x-goog-api-key':process.env.GEMINI_KEY,'Content-Type':'application/json'},method:'POST',
-   body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)
+// Keep suggestion vocabulary separate from stored duplicate-detection vectors.
+const issueWords=new Set([...vocabulary,'overflowing','clogged','dump','smell','stagnant','blackout','sparks','wires','branches','collection','bin','septic','sidewalk','crack','sinkhole','outage','trash','drainage','traffic','congestion','wastewater','supply','flooded','seepage','sewerage','pole','blockage','cracks','dirty','lamp','wiring'])
+export function safeTerms(text:string){
+ return normalize(text).split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).filter(w=>issueWords.has(w)).join(' ')
+}
+export function geminiKey(){
+ const key=process.env.GEMINI_API_KEY?.trim()
+ return key&&key!=='REPLACE_WITH_YOUR_GEMINI_KEY'?key:undefined
+}
+async function gemini(model:string,method:string,payload:unknown,request=fetch,key=process.env.GEMINI_KEY){
+ if(!/^[\w.-]+$/.test(model)||!key)throw Error('AI unavailable')
+ const response=await request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':'+method,{
+   headers:{'x-goog-api-key':key,'Content-Type':'application/json'},method:'POST',redirect:'error',
+   body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)
  })
  if(!response.ok)throw Error('Model unavailable')
  return response.json()
@@ -85,6 +93,19 @@ export async function suggest(text:string,request=fetch){
  }
  const terms=safeTerms(text)
  if(!terms)return
+ const key=geminiKey()||(process.env.GEMINI_MODEL?process.env.GEMINI_KEY:undefined)
+ if(key){
+   try{
+     const response=await gemini(process.env.GEMINI_MODEL||'gemini-3.1-flash-lite','generateContent',{
+       contents:[{parts:[{text:'Classify civic issue keywords in Indore. Use Other if uncertain or multiple distinct issues. Roads includes potholes, Sanitation includes waste, Sewerage includes blocked drains. Keywords: '+terms}]}],
+       generationConfig:{temperature:0,responseMimeType:'application/json',responseSchema:{
+         type:'OBJECT',properties:{category:{type:'STRING',enum:categories},confidence:{type:'NUMBER'}},required:['category','confidence']
+       }}
+     },request,key)
+     const result=suggestion.parse(JSON.parse(response.candidates[0].content.parts[0].text))
+     return result.confidence>=0.8?result.category:undefined
+   }catch{return}
+ }
  if(groqCategories()){
    const words=tokens(text)
    if(profiles.filter(p=>p.split(' ').some(w=>words.has(w))).length>1)return
@@ -106,13 +127,7 @@ export async function suggest(text:string,request=fetch){
    }catch{/* Manual selection remains available. */}
    return
  }
- if(!process.env.GEMINI_MODEL)return
- const response=await gemini(process.env.GEMINI_MODEL,'generateContent',{
-   contents:[{parts:[{text:'Categorize civic keywords. Return JSON {category,confidence} with confidence from 0 to 1. Categories '+categories.join(', ')+'. Keywords '+terms}]}],
-   generationConfig:{responseMimeType:'application/json',temperature:0}
- })
- const result=suggestion.parse(JSON.parse(response.candidates[0].content.parts[0].text))
- if(result.confidence>=0.75)return result.category
+
 }
 export async function embedding(text:string){
  if(modelsEnabled()){

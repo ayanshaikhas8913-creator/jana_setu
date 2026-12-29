@@ -12,6 +12,7 @@ import {videoSummary,hiCategories} from './video-summary'
 import {preview} from './photo'
 import {mediaHeaders,post,type MediaMode} from './client'
 import {useState,useRef,useEffect,useCallback} from 'react'
+import {departmentFor,issueCategory} from '../../../packages/modules/intake'
 import {categories,indoreWards,type Reply} from '../../../packages/contracts/intake'
 
 const initial:Reply={step:'consent',version:0}
@@ -33,7 +34,9 @@ export default function Home(){
     if(!navigator.geolocation)return failed()
     setLocating(true)
     navigator.geolocation.getCurrentPosition(({coords:p})=>{
-      selectPoint(p.latitude.toFixed(6)+','+p.longitude.toFixed(6))
+      const point=p.latitude.toFixed(6)+','+p.longitude.toFixed(6)
+      selectPoint(point)
+      void send('gps:'+point)
       setLocating(false)
     },failed,{timeout:10000})
   }
@@ -62,15 +65,17 @@ export default function Home(){
   const [clip,setClip]=useState<string>()
   const [photo,setPhoto]=useState<string>()
   const [photoHint,setHint]=useState('')
-  async function analyze(){
-    if(busy||!photo)return
+  const [photoAuto,setPhotoAuto]=useState(true)
+  const [videoConflict,setVideoConflict]=useState(false)
+  const [description,saveDescription]=useState('')
+  async function analyze(photo:string){
     setBusy(true);setWarning('');setHint('')
     try{
       const {result}=await post<{result:string}>('citizen/vision',{session:session.current,photo,consent:true},mode.media)
       if(result==='unclear'||result==='irrelevant'){
-        setWarning(result==='unclear'?t('Choose a clearer photo or select a category yourself.','साफ़ फ़ोटो चुनें या खुद श्रेणी चुनें।'):t('Check the photo or select a category yourself.','फ़ोटो जाँचें या खुद श्रेणी चुनें।'))
+        setWarning(result==='unclear'?t('Add a short description or continue for staff review.','साफ़ फ़ोटो चुनें या खुद श्रेणी चुनें।'):t('Check the photo or add a short description.','फ़ोटो जाँचें या खुद श्रेणी चुनें।'))
       }else setHint(result)
-    }catch{setWarning(t('We couldn’t check the photo. You can still choose a category.','फ़ोटो की जाँच नहीं हो पाई। आप श्रेणी खुद चुन सकते हैं।'))}
+    }catch{setWarning(t('Photo attached. Add details or continue for staff review.','फ़ोटो की जाँच नहीं हो पाई। आप श्रेणी खुद चुन सकते हैं।'))}
     finally{setBusy(false)}
   }
   const [warning,setWarning]=useState('')
@@ -89,10 +94,10 @@ export default function Home(){
     select:'सही विभाग या श्रेणी चुनें।',
     category:'क्या यह श्रेणी सही है?',
     locate:'समस्या कहाँ है? एक जगह चुनें।',
-    location:'क्या यह जगह सही है?',
+    location:'अपनी शिकायत जाँचें',
     done:'आपकी शिकायत दर्ज हो गई है।'
   }[step]
-  const translated={consent:'May we save this fictional report for the Indore pilot?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Is this the right location?',done:'Your report is registered.'}[step]
+  const translated={consent:'May we save this fictional report for the Indore pilot?',describe:'What happened?',select:'Choose the category that best fits.',category:'Is this category correct?',locate:'Where is the problem?',location:'Review your report',done:'Your report is registered.'}[step]
   const [clipKind,setClipKind]=useState<'mic'|'voice'|'video'>('mic')
   const [transcribing,setTranscribing]=useState(false)
   const [auto,setAuto]=useState(true)
@@ -103,9 +108,16 @@ export default function Home(){
   const [videoAuto,setVideoAuto]=useState(true)
   const [videoStatus,setVideoStatus]=useState('')
   const hint=videoHint||photoHint
+  const conflict=videoConflict||!!(videoHint&&photoHint&&videoHint!==photoHint)
+  const detected=issueCategory(text)
+  const suggested=conflict||detected&&hint&&detected!==hint?'Other':detected||categories.find(c=>c===hint)
+  function departmentName(value:string){
+    if(english)return value
+    return value==='Public Works'?'लोक निर्माण':value==='General triage'?'सामान्य समीक्षा':optionName(value)
+  }
   async function addVideo(file:File){
     if(locked)return
-    setBusy(true);setWarning('');setVideoHint('')
+    setBusy(true);setWarning('');setVideoHint('');setVideoConflict(false)
     setVideoStatus(t('Preparing video…','वीडियो तैयार हो रहा है…'))
     try{
       const {prepareVideo}=await import('./video')
@@ -120,9 +132,10 @@ export default function Home(){
         ...video.frames.map(photo=>post<{result:string}>('citizen/vision',{...context,photo},mode.media).then(r=>r.result).catch(()=>''))
       ])
       const summary=videoSummary(frames,speech,english)
+      setVideoConflict(summary.conflict)
       if(summary.category)setVideoHint(summary.category)
       if(summary.description)appendDescription(summary.description)
-      if(summary.conflict)setWarning(t('The audio and pictures suggest different issues. Check the description and choose the correct category.','आवाज़ और चित्र अलग समस्याएँ दिखाते हैं। विवरण जाँचें और सही श्रेणी चुनें।'))
+      if(summary.conflict)setWarning(t('The audio and pictures suggest different issues. Staff can review both. You can change the department before submitting.','आवाज़ और चित्र अलग समस्याएँ दिखाते हैं। विवरण जाँचें और सही श्रेणी चुनें।'))
       else if(!summary.description)setWarning(t('Video attached. We couldn’t identify the issue. Please add a description.','वीडियो जुड़ गया। समस्या पहचान नहीं पाए। विवरण लिखें।'))
       else if(mode.speech&&video.hasAudio&&!speech)setWarning(t('We couldn’t detect speech. Check the suggested text.','आवाज़ समझ नहीं आई। सुझाया गया विवरण जाँचें।'))
     }catch(err){
@@ -136,7 +149,7 @@ export default function Home(){
     setText([prefix.trim(),words.trim()].filter(Boolean).join(' '))
   }
   async function attach(value?:string,kind:'mic'|'voice'='mic'){
-    setVideoHint('');setClip(value);setClipKind(kind);setWarning('')
+    setVideoHint('');setVideoConflict(false);setClip(value);setClipKind(kind);setWarning('')
     if(!value||!mode.speech||!auto)return
     setTranscribing(true)
     try{
@@ -157,9 +170,10 @@ export default function Home(){
     setError('')
     try{
       const confirmed=step==='location'&&input==='Yes'
-      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{...mediaHeaders(mode.media),'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(confirmed?{photo,pin,clip:dictation?undefined:clip}:{}),session:session.current,version:reply.version})})
+      const res=await fetch('/v1/demo/messages',{method:'POST',headers:{...mediaHeaders(mode.media),'X-JanaSetu':'local','Content-Type':'application/json'},body:JSON.stringify({...pending.current,...(step==='describe'?{autoRoute:true,mediaCategory:hint||undefined,conflict}:{}),...(confirmed?{photo,pin,clip:dictation?undefined:clip}:{}),session:session.current,version:reply.version})})
       if(res.status===400&&input.startsWith('gps:')){
         pending.current=undefined
+        setCoords('');setShowMap(true)
         setWarning(t('Choose a point inside the shaded wards.','रंगीन वार्ड के अंदर कोई स्थान चुनें।'))
         return
       }
@@ -178,8 +192,9 @@ export default function Home(){
         sessionStorage.setItem('activeReporter',session.current)
       }catch{setWarning(t('Save your tracking link. This browser couldn’t save the receipt.','ट्रैकिंग लिंक रख लें। इस ब्राउज़र में रसीद नहीं सहेजी जा सकी।'))}
       if(step==='describe'){
+        saveDescription(text.trim())
         setMediaOnly(!text.trim())
-        if(dictation)attach()
+        if(dictation){setClip(undefined);setVideoHint('')}
       }
       setReply(next)
       pending.current=undefined
@@ -204,7 +219,14 @@ export default function Home(){
       <div aria-live="polite">
       {step==='consent'&&<div className="shield"><ShieldCheck size={31}/></div>}
       <h2 ref={title} tabIndex={-1} lang={english?'en':'hi'}>{step==='consent'?t('Before you begin','शुरू करने से पहले'):english?translated:prompt}</h2>
-      {category&&<p>{t('Category','श्रेणी')} <strong>{optionName(category)}</strong></p>}
+      {category&&<div className="reportRoute">
+        <small>{step==='done'?t('Department','विभाग'):t('Suggested department','सुझाया गया विभाग')}</small>
+        <strong>{departmentName(reply.department||departmentFor(category))}</strong>
+        {category==='Other'?<p>{t('Staff will review the issue and route it to the right team.','कर्मचारी शिकायत की जाँच करके सही विभाग को भेजेंगे।')}</p>
+        :<p>{t('Issue','समस्या')} · {optionName(category)}</p>}
+        {(step==='locate'||step==='location')&&!error&&<button type="button" className="sample" disabled={locked||locating} onClick={()=>send('change-category')}>{t('Change category','श्रेणी बदलें')}</button>}
+      </div>}
+      {step==='location'&&description&&<p>{description}</p>}
       {place&&<p>{t('Location','स्थान')} <strong>{place}</strong></p>}</div>
       {step==='locate'&&<p>{t('Indore pilot','इंदौर पायलट')} · {indoreWards.join(' · ')}</p>}
       {step==='locate'&&mode.spatial&&<div className="locationTools">
@@ -227,19 +249,26 @@ export default function Home(){
         </div>
       </>}
       {step==='describe'&&mode.suggestions&&<p>{t('A service may use issue keywords to suggest a category. You can change it.','समस्या से जुड़े शब्दों से श्रेणी सुझाई जा सकती है। आप इसे बदल सकते हैं।')}</p>}
-      {hint&&(photo||clip)&&['describe','select','category'].includes(step)&&<p role="status">{t('Suggested category','सुझाई गई श्रेणी')} · <strong>{optionName(hint)}</strong></p>}
+
       {warning&&<p role="alert" className="formWarning">{warning}</p>}
       {service==='loading'?<p role="status" className="skeleton">{t('Connecting to JanaSetu…','जनसेतु से जुड़ रहे हैं…')}</p>:service==='offline'?<><p role="alert">{t('The reporting service is unavailable.','सेवा उपलब्ध नहीं है।')}</p><button onClick={connect}>{t('Reconnect','फिर से जुड़ें')}</button></>:error?<><p role="alert">{error}</p><button disabled={locked} onClick={()=>send(pending.current!.input)}>{t('Retry','फिर कोशिश करें')}</button></>:step==='consent'?<><button className="start" onClick={()=>send('Yes')} disabled={locked}>{busy?t('Starting…','शुरू हो रहा है…'):t('Agree and start','सहमत हूँ, शुरू करें')} <ArrowRight size={20}/></button>
         <a className="past" href="/reports">{t('Already reported an issue?','पहले से शिकायत दर्ज है?')} <strong>{t('My reports','मेरी रिपोर्ट')}</strong></a></>:step==='done'?<><h2>{reply.code}</h2><a className="button" href={'/track#'+reply.token}>{t('Track complaint','स्थिति देखें')} <ArrowRight size={18}/></a></>:step==='describe'?
       <form onSubmit={e=>{e.preventDefault();send(text.trim()||'Media report')}}>
-        {mode.media!=='disabled'&&<>{(method!=='text'||clip||photo)&&<MediaNotice mode={mode.media}/>}<label hidden={method!=='photo'}><Camera size={17}/> {t('Add a sample photo','नमूना फ़ोटो जोड़ें')} · JPEG / PNG, 4 MB
+        {mode.media!=='disabled'&&<>{(method!=='text'||clip||photo)&&<MediaNotice mode={mode.media}/>}{method==='photo'&&mode.vision&&<div className="voiceHelp">
+          <label><input type="checkbox" checked={photoAuto} disabled={locked} onChange={e=>setPhotoAuto(e.target.checked)}/>{t('Suggest a department from the next photo','अगली फ़ोटो से विभाग सुझाएँ')}</label>
+          <p>{t('An external service checks the image. Avoid faces and personal details.','बाहरी सेवा फ़ोटो की जाँच करेगी। चेहरे और निजी जानकारी न दिखाएँ।')}</p>
+        </div>}<label hidden={method!=='photo'}><Camera size={17}/> {t('Add a sample photo','नमूना फ़ोटो जोड़ें')} · JPEG / PNG, 4 MB
           <input type="file" accept="image/jpeg,image/png" disabled={locked} onChange={async e=>{
             const file=e.target.files?.[0]
             e.target.value=''
             if(!file)return
             setWarning('');setPhoto(undefined);setHint('')
             setBusy(true)
-            try{setPhoto(await preview(file))}catch{setWarning(t('Choose a clear JPG or PNG under 4 MB.','4 MB से छोटी साफ़ JPG या PNG तस्वीर चुनें।'))}finally{setBusy(false)}
+            try{
+              const image=await preview(file)
+              setPhoto(image)
+              if(mode.vision&&photoAuto)await analyze(image)
+            }catch{setWarning(t('Choose a clear JPG or PNG under 4 MB.','4 MB से छोटी साफ़ JPG या PNG तस्वीर चुनें।'))}finally{setBusy(false)}
           }}/>
         </label>
 
@@ -278,12 +307,14 @@ export default function Home(){
           <textarea readOnly={locked} placeholder={t('What needs fixing?','समस्या का वर्णन करें…')} maxLength={500} value={text} onChange={e=>setText(e.target.value)}/>
         </label>
         {text.length>500&&<p role="alert">{t('Shorten the description to 500 characters.','विवरण 500 अक्षरों तक छोटा करें।')}</p>}
-        {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/>{mode.vision&&<>
-          <p>{t('An external service can suggest a category from your photo. Avoid faces and private details.','बाहरी सेवा फ़ोटो से श्रेणी सुझा सकती है। चेहरे और निजी जानकारी न दिखाएँ।')}</p>
-          <button type="button" disabled={locked} onClick={analyze}>{t('Suggest a category','एआई से फ़ोटो जाँचें')}</button>
-        </>}<button type="button" className="sample" disabled={locked} onClick={()=>{setPhoto(undefined);setHint('')}}>{t('Remove photo','फ़ोटो हटाएँ')}</button></>}
-        <button disabled={locked||text.length>500||(!text.trim()&&(dictation||!clip)&&!photo)} >{t('Continue','आगे बढ़ें')} <ArrowRight size={18}/></button>
-      </form>:<div className={step==='select'?'choices':'answers'}>{options.map(option=><button disabled={locked} key={option} onClick={()=>send(option)}>{optionName(option)}</button>)}</div>}
+        {photo&&<><img width="120" src={photo} alt="Sample complaint preview"/><button type="button" className="sample" disabled={locked} onClick={()=>{setPhoto(undefined);setHint('')}}>{t('Remove photo','फ़ोटो हटाएँ')}</button></>}
+        {suggested&&<div className="reportRoute" role="status">
+          <small>{t('Suggested department','सुझाया गया विभाग')}</small>
+          <strong>{departmentName(departmentFor(suggested))}</strong>
+          <p>{suggested==='Other'?t('Staff will check the details.','कर्मचारी विवरण जाँचेंगे।'):t('Next, mark the problem location.','अब समस्या का स्थान चुनें।')}</p>
+        </div>}
+        <button disabled={locked||text.length>500||(!text.trim()&&(dictation||!clip)&&!photo)} >{busy?t('Checking details…','विवरण जाँच रहे हैं…'):t('Continue','आगे बढ़ें')} <ArrowRight size={18}/></button>
+      </form>:<div className={step==='select'?'choices':'answers'}>{options.map(option=><button disabled={locked} key={option} onClick={()=>send(option)}>{step==='location'?(option==='Yes'?t('Submit report','शिकायत भेजें'):t('Change location','स्थान बदलें')):optionName(option)}</button>)}</div>}
       {step!=='consent'&&<a className="reset" href="/report"><RotateCcw size={15}/>{t('Start over','फिर से शुरू करें')}</a>}
     </div></article>
   </div>

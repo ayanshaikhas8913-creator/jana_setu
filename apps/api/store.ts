@@ -8,10 +8,11 @@ import {workflow,record} from './work'
 import {database} from './database'
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
-import {indoreWards,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
-import {advance,InvalidInput} from '../../packages/modules/intake'
+import {categories,indoreWards,type Draft,type Reply,type Tracking} from '../../packages/contracts/intake'
+import {advance,departmentFor,issueCategory,InvalidInput} from '../../packages/modules/intake'
 
-export const command=z.object({session:z.uuid(),message:z.uuid(),version:z.number().int().nonnegative(),photo:image.optional(),clip:clip.optional(),pin:z.object({x:z.number().int().min(0).max(1000),y:z.number().int().min(0).max(600)}).strict().optional(),input:z.string().trim().min(1).max(500)}).strict()
+export const command=z.object({session:z.uuid(),message:z.uuid(),version:z.number().int().nonnegative(),
+  autoRoute:z.boolean().optional(),mediaCategory:z.enum(categories).optional(),conflict:z.boolean().optional(),photo:image.optional(),clip:clip.optional(),pin:z.object({x:z.number().int().min(0).max(1000),y:z.number().int().min(0).max(600)}).strict().optional(),input:z.string().trim().min(1).max(500)}).strict()
 export const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
 export class Conflict extends Error {}
 export async function openStore(path?:string,connection?:string){
@@ -41,7 +42,8 @@ export async function openStore(path?:string,connection?:string){
       }
       const photo=await cleanPhoto(c.photo)
       const mime=await validateClip(c.clip)
-      const proposal=previous?.step==='describe'?await suggest(c.input).catch(()=>undefined):undefined
+      const proposal=previous?.step==='describe'&&!c.conflict&&!issueCategory(c.input)&&c.input!=='Media report'
+        ?await suggest(c.input).catch(()=>undefined):undefined
       const description=previous?.step==='location'&&/^(yes|हाँ|हां)$/i.test(c.input)?previous.description:undefined
       const vector=description?await embedding(description).catch(()=>localEmbedding(description)):undefined
       const result=await db.transaction(async tx=>{
@@ -54,7 +56,9 @@ export async function openStore(path?:string,connection?:string){
         const row=(await tx.query<{draft:Draft,version:number}>('SELECT draft,version FROM intake_sessions WHERE id=$1 FOR UPDATE',[c.session])).rows[0]
         if((row?.version??0)!==c.version) throw new Conflict()
         let draft:Draft
-        if(row?.draft.step==='locate'&&c.input.startsWith('gps:')&&connection){
+        if((row?.draft.step==='locate'||row?.draft.step==='location')&&c.input==='change-category'){
+          draft={step:'select',description:row.draft.description,consent:row.draft.consent}
+        }else if(row?.draft.step==='locate'&&c.input.startsWith('gps:')&&connection){
           const pair=c.input.slice(4).split(',')
           if(pair.length!==2||pair.some(x=>!x.trim()))throw new InvalidInput()
           const [lat,lng]=pair.map(Number)
@@ -74,8 +78,16 @@ export async function openStore(path?:string,connection?:string){
           draft.step='category'
           draft.category=proposal
         }
+        if(c.autoRoute&&previous?.step==='describe'){
+          const conflicting=c.conflict||(c.mediaCategory&&draft.category&&draft.category!==c.mediaCategory)
+          draft.category=conflicting?'Other':draft.category??c.mediaCategory??'Other'
+          draft.suggested=true
+          draft.step='locate'
+        }
         const {step,category,place}=draft
+        const department=category?(draft.gps?draft.gps.department||'General triage':departmentFor(category)):undefined
         const reply:Reply={step,category,place,version:c.version+1}
+        if(department)reply.department=department
         await tx.query('INSERT INTO intake_sessions(id,version,draft) VALUES ($1,$2,$3) ON CONFLICT(id) DO UPDATE SET version=excluded.version,draft=excluded.draft',[c.session,reply.version,JSON.stringify(step==='done'?{step}:draft)])
         if(step==='done'){
           if(!indoreWards.some(ward=>ward===place))throw new InvalidInput()
@@ -85,8 +97,8 @@ export async function openStore(path?:string,connection?:string){
           const area=gps?'ST_DWithin(base.point,ST_SetSRID(ST_Point($9,$10),4326)::geography,150) AND $4::int IS NULL AND $5::int IS NULL':
             '((base.pin_x IS NULL AND $4::int IS NULL) OR ((base.pin_x-$4::int)^2+(base.pin_y-$5::int)^2 <= 22500))'+(connection?' AND base.point IS NULL':'')
           const normalized=normalize(draft.description!)
-          const match=(await tx.query<{code:string,state:string,owner_name:string}>(`
-            SELECT code,state,owner_name FROM cases
+          const match=(await tx.query<{code:string,state:string,owner_name:string,department:string}>(`
+            SELECT code,state,owner_name,department FROM cases
             WHERE $3::text <> 'Media report' AND category=$1 AND location=$2 AND (
               lower(description)=lower($3) OR EXISTS(
                 SELECT 1 FROM search_features sf WHERE sf.report_id=cases.report_id
@@ -100,6 +112,7 @@ export async function openStore(path?:string,connection?:string){
             ORDER BY (state='Resolved'), registered_at DESC LIMIT 1`,[category,place,draft.description,c.pin?.x??null,c.pin?.y??null,normalized,vector?.model??null,vector?.vector??null,...(gps?[gps.lng,gps.lat]:[])])).rows[0]
           const duplicate=match && match.state!=='Resolved'
           reply.code=duplicate?match.code:'JS-'+report.slice(0,8).toUpperCase()
+          if(duplicate)reply.department=match.department
           if(duplicate&&channelSender){
             const linked=await tx.query('SELECT 1 FROM subscribers WHERE sender=$1 AND code=$2',[channelSender,reply.code])
             if(linked.rows.length){
@@ -116,7 +129,7 @@ export async function openStore(path?:string,connection?:string){
           if(duplicate){
             await record(tx,reply.code,'Report linked','System')
           }else{
-          const department=gps?(gps.department||'General triage'):category==='Other'?'General triage':category==='Roads'?'Public Works':category!
+          if(!department)throw new InvalidInput()
           const rule=await serviceRule(tx,department)
           await tx.query("INSERT INTO problems(code,report_id,token_digest,ward,department,due_at,extension_hours) VALUES ($1,$2,$3,$4,$5,now()+make_interval(hours=>$6),$7)",[reply.code,report,hash(token),gps?.ward??place,department,rule.hours,rule.extension])
           await tx.query("INSERT INTO problem_status_events(code,seq,kind) VALUES ($1,1,'Registered')",[reply.code])
