@@ -1,5 +1,6 @@
 export const categories = ['Roads','Water supply','Sanitation','Streetlights','Sewerage','Parks','Traffic','Electricity','Public buildings','Other'] as const
-export const indoreWards = ['Sirpur','Chandan Nagar','Kalani Nagar'] as const
+export const indoreWards = ['Sirpur','Chandan Nagar','Kalani Nagar',
+  'Sukhdev Nagar','Raj Nagar','Malharganj','Janta Colony','Juna Risala','Vrindavan','Banganga'] as const
 export const places = indoreWards
 export type Draft = {
   step:'consent'|'describe'|'select'|'category'|'locate'|'location'|'done'

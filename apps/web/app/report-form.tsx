@@ -206,7 +206,7 @@ export default function Home(){
   return <div className={'reportPage '+(step==='consent'?'intro':'inProgress')}>
     <section className="reportTitle">
       <h1>{t('Report an issue','शिकायत दर्ज करें')}</h1>
-      <p>{t('Indore pilot · Sirpur, Chandan Nagar and Kalani Nagar','इंदौर पायलट · सिरपुर, चंदन नगर और कालानी नगर')}</p>
+      <p>{t('Indore pilot · Wards 1–10','इंदौर पायलट · वार्ड 1–10')}</p>
     </section>
     <article id="wizard" className="wizard">
       <div className="bar"><FilePenLine size={21}/>{t('New report','नई शिकायत')}<b>{t('Step','चरण')} {index+1} {t('of','/')} 4</b></div>

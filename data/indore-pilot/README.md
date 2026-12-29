@@ -1,12 +1,14 @@
 # Indore pilot · Madhya Pradesh
 
-Three wards for offline testing. No complaints have been filed. No staff IDs represent real people.
+Ten wards for offline testing. No complaints have been filed. No staff IDs represent real people.
 
 | Ward | Display name | Historical population | Example latitude, longitude |
 |---|---|---:|---|
 | 1 | Sirpur | 29,560 | 22.705574, 75.812219 |
 | 2 | Chandan Nagar | 28,559 | 22.708155, 75.823367 |
 | 3 | Kalani Nagar | 28,963 | 22.718879, 75.817593 |
+
+Wards 4–10 are Sukhdev Nagar, Raj Nagar, Malharganj, Janta Colony, Juna Risala, Vrindavan, Banganga, respectively. A zero population in these records marks missing data. Do not interpret it as a census count. Each feature includes a representative map point for approximate display when no public cluster is available.
 
 ## Public records
 
@@ -20,7 +22,7 @@ With a migrated, isolated PostGIS test tenant and CITY_ID and MIGRATION_URL conf
 
     npm run db:wards -- data/indore-pilot/wards.geojson
 
-The importer upserts these three IDs and replaces their routes. It leaves other wards intact. Use manual coordinates from demo.json. The lab imports these wards on npm run lab:up. The embedded demo uses ward names without geofencing.
+The importer upserts these ten IDs and replaces their routes. It leaves other wards intact. Use manual coordinates from demo.json. The lab imports these wards on npm run lab:up. The embedded demo uses ward names without geofencing.
 
 The JSON file is a manual test fixture. It does not provision accounts, file reports or change policy. Its fictional staffing, escalation path, deadlines and extension rules are for testing only. The two JPEGs illustrate TEST-1 for upload tests. They are synthetic diagrams without GPS or proof of actual repair.
 

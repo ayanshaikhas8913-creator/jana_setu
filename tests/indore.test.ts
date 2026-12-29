@@ -82,6 +82,11 @@ test('Indore ward intake, routing and repair samples',async t=>{
  const cases=JSON.parse(readFileSync(dir+'demo.json','utf8')).cases
  assert.equal(cases.length,9)
  assert.deepEqual(wards.map((w:any)=>w.properties.name),indoreWards)
+ for(const {properties} of wards){
+   assert.deepEqual(properties.routes,wards[0].properties.routes)
+   assert.equal(properties.center.length,2)
+   assert.ok(properties.center.every(Number.isFinite))
+ }
  for(const c of cases){
    const ward=wards.find((w:any)=>w.properties.id===c.ward).properties
    assert.equal(ward.routes[c.category],c.department)

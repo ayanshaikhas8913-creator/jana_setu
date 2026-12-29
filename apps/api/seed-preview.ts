@@ -33,7 +33,7 @@ async function seed(){
    for(const [i,[category,title]] of samples.entries()){
     const code='JS-DE00'+String(i+1).padStart(4,'0')
     if((await tx.query('SELECT 1 FROM problems WHERE code=$1',[code])).rows.length)continue
-    const ward=indoreWards[i%3],officer=officers[(i+Math.floor(i/3))%3]
+    const ward=indoreWards[i%indoreWards.length],officer=officers[(i+Math.floor(i/3))%3]
     const department=category==='Roads'?'Public Works':category
     const rule=await serviceRule(tx,department)
     const session=randomUUID(),report=randomUUID()

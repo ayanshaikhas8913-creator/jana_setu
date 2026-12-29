@@ -36,7 +36,7 @@ npm run dev
 Open **[127.0.0.1:3000](http://127.0.0.1:3000)** once the API starts on port 4310. Local installs have independent databases. Codes work only within the same deployment. For optional local models, run `npm run setup:ai` once and use `npm run dev:ai` in place of `npm run dev`. See [scanner requirements](docs/operations.md). Stop both servers with Ctrl+C.
 
 > [!IMPORTANT]
-> The Indore pilot covers Sirpur, Chandan Nagar and Kalani Nagar. Use fictional details and sample media locally. Staff passcodes are in `.local/staff.json` and the Indore database is in `.local/indore-postgres`. Keep those files on your computer. Only one API process may open this database at a time.
+> The Indore pilot covers wards 1–10. The home heat map shows open cases in approximate clusters, including demo records. Use fictional details and sample media locally. Staff passcodes are in `.local/staff.json` and the Indore database is in `.local/indore-postgres`. Keep those files on your computer. Only one API process may open this database at a time.
 
 ## Full local lab
 

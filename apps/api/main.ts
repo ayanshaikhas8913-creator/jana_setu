@@ -244,6 +244,17 @@ async function main(){
       if(!process.env.DATABASE_URL)return []
       return (await store.db.query("SELECT ST_AsGeoJSON(boundary)::json AS geometry FROM wards WHERE id LIKE 'indore-%' AND name=ANY($1::text[])",[indoreWards])).rows
     }
+    @Post('heatmap') @HttpCode(200) @Header('Cache-Control','no-store')
+    async heatmap(){
+      if(!process.env.DATABASE_URL)return []
+      // Public cells are roughly 500 m across. Smaller groups remain in ward totals only.
+      return (await store.db.query(`SELECT p.ward,
+        round(ST_Y(r.point::geometry)*200)/200 AS lat,
+        round(ST_X(r.point::geometry)*200)/200 AS lng, count(*)::int AS weight
+        FROM problems p JOIN reports r ON r.id=p.report_id
+        WHERE p.state<>'Resolved' AND r.point IS NOT NULL AND p.ward=ANY($1::text[])
+        GROUP BY 1,2,3 HAVING count(*)>=3`,[indoreWards])).rows
+    }
     @Post('overview') @HttpCode(200) @Header('Cache-Control','no-store')
     overview(){return readOverview()}
     @Post('staff/profile') @HttpCode(200)

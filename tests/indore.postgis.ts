@@ -9,6 +9,8 @@ async function verify(){
    const read=(file:string)=>JSON.parse(readFileSync('data/indore-pilot/'+file,'utf8'))
    const {cases}=read('demo.json')
    const {features}=read('wards.geojson')
+   for(const {properties:p} of features)
+     cases.push({id:p.id,ward:p.id,lat:p.center[0],lng:p.center[1],category:'Roads',department:p.routes.Roads})
    const result=await db.query(`
      WITH shapes AS (
        SELECT f->'properties' AS p,ST_SetSRID(ST_GeomFromGeoJSON((f->'geometry')::text),4326) AS boundary

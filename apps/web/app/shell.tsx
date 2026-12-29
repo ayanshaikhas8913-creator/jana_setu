@@ -42,7 +42,7 @@ export function Shell({children}:{children:React.ReactNode}){
      </div>
    </div></header>
    <main id="content" className="wrap" tabIndex={-1}>{children}</main>
-   <footer><div className="wrap foot"><span><MapPin size={16}/>{english?'Indore pilot':'इंदौर पायलट'} <i/> Sirpur · Chandan Nagar · Kalani Nagar</span>
+   <footer><div className="wrap foot"><span><MapPin size={16}/>{english?'Indore pilot':'इंदौर पायलट'} <i/> {english?'Wards 1–10':'वार्ड 1–10'}</span>
     {install&&<button className="install" onClick={()=>{void install.prompt();setInstall(undefined)}}><Download size={16}/>Install app</button>}
     <span>{english?'Demo only · No official complaints are filed':'सिर्फ़ डेमो · कोई आधिकारिक शिकायत दर्ज नहीं होगी'}</span></div></footer>
  </div></Language.Provider>

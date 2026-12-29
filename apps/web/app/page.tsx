@@ -4,16 +4,16 @@ import {ArrowRight,ClipboardCheck,MapPin,ClipboardList,MessageCircle,ShieldCheck
 import {Methods} from './methods'
 import {useEnglish} from './shell'
 import {post} from './client'
-import {Wards} from './wards'
+import dynamic from 'next/dynamic'
 import {indoreWards} from '../../../packages/contracts/intake'
 
+const HeatMap=dynamic(()=>import('./heat-map'),{ssr:false,loading:()=> <div className="skeleton complaintHeat"/>})
 type Row={ward:string,total:number,resolved:number,reports:number}
 export default function Home(){
  const en=useEnglish()
  const t=(a:string,b:string)=>en?a:b
  const [data,setData]=useState<Row[]>()
  const [error,setError]=useState(false)
- const [ward,choose]=useState('')
  useEffect(()=>{
    let active=true
    post<Row[]>('overview',{}).then(rows=>{if(active)setData(rows)}).catch(()=>{if(active)setError(true)})
@@ -47,9 +47,8 @@ export default function Home(){
          <Methods/>
          <div className="channel"><MessageCircle size={19}/>WhatsApp <span>{t('Coming soon','जल्द उपलब्ध')}</span></div>
        </section>
-       <section className="surface"><div className="rowTitle"><h2>{t('Across Indore','इंदौर के वार्ड')}</h2><a href="/overview">{t('City overview','शहर देखें')} <ArrowRight size={16}/></a></div>
-         {error?<p role="alert">{t('Ward totals unavailable.','वार्ड के आँकड़े उपलब्ध नहीं हैं।')}</p>:!data?<div className="skeleton" aria-label="Loading"/>:<><Wards count={open} selected={ward} choose={choose}/>
-         {ward&&<p role="status">{ward} · {sum('reports',ward)} {t('reports','रिपोर्ट')} · {sum('resolved',ward)} {t('resolved','हल हुए')}</p>}</>}
+       <section className="surface"><div className="rowTitle"><h2>{t('Complaint heat map','शिकायतों का हीट मैप')}</h2><a href="/overview">{t('City overview','शहर देखें')} <ArrowRight size={16}/></a></div>
+         {error?<p role="alert">{t('Ward totals unavailable.','वार्ड के आँकड़े उपलब्ध नहीं हैं।')}</p>:!data?<div className="skeleton" aria-label="Loading"/>:<HeatMap counts={Object.fromEntries(indoreWards.map(name=>[name,open(name)]))}/>}
        </section>
      </div>
      <div className="how"><ClipboardCheck size={24}/><div><strong>{t('What happens after I report?','शिकायत के बाद क्या होता है?')}</strong><p>{t('Keep your tracking link. When staff submit a repair, you can confirm it or ask them to reopen the case.','अपना ट्रैकिंग लिंक रखें। मरम्मत के बाद पुष्टि करें या मामला फिर खोलने का अनुरोध करें।')}</p></div><a href="/reports">{t('My reports','मेरी रिपोर्ट')} →</a></div>

@@ -50,6 +50,7 @@ endpoint('staff/samples','Read-only synthetic cases for approved institute viewe
 endpoint('auth/me','Session and sign-in mode',empty)
 endpoint('auth/logout','Revoke session',empty)
 endpoint('capabilities','Reporting options. For external media, disclose scanning and send X-Media-Scan=external with attachments.',empty)
+endpoint('heatmap','Approximate open-case clusters with at least three cases per grid cell',empty)
 endpoint('overview','Aggregate city counts',empty)
 endpoint('wards','Public map boundaries for the configured city',empty)
 endpoint('citizen/transcribe','Transcribe with consent. Omit provider for automatic selection. When pcm is true supply 16 kHz mono 16-bit PCM WAV.',speechInput)
